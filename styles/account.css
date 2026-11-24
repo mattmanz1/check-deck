@@ -1,0 +1,197 @@
+@import url("https://fonts.googleapis.com/css2?family=Jersey+25&family=Pixelify+Sans:wght@500&display=swap");
+
+:root {
+  --peach: #fbbbad;
+  --seafoam: #30e1b9;
+  --turquoise: #30e1b9;
+  --sea: #0b8a8f;
+  --dark-sea: #32535f;
+  --blue: #4a7a96;
+  --deep-sea: #333f58;
+  --black: #292831;
+  --maroon: #411d31;
+  --red: #631b34;
+  --pink: #ee8695;
+
+  --sidebar-width: 240px;
+  --header-height: 64px;
+  --page-background: var(--seafoam);
+  --surface: var(--peach);
+  --surface-alt: var(--pink);
+  --text: var(--black);
+  --muted-text: var(--maroon);
+  --border: var(--blue);
+  --accent: var(--sea);
+  --accent-hover: var(--turquoise);
+  --danger: var(--red);
+  --focus: var(--pink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+  font-family: "Pixelify Sans", "Jersey 25", sans-serif;
+}
+
+body {
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 1.5rem;
+}
+html.auth-pending body {
+  visibility: hidden;
+}
+button {
+  font: inherit;
+}
+
+input {
+  font-family: "Pixelify Sans", sans-serif;
+  font-size: 1.5rem;
+}
+
+input::placeholder {
+  font-family: "Jersey 25", sans-serif;
+  color: var(--turquoise);
+}
+
+button:focus-visible,
+input:focus-visible,
+a:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* ------------------------------------ Account page ---------------------------------*/
+.account-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  gap: 16px;
+  padding: 12px max(24px, calc((100% - 800px) / 2));
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.back-link,
+.eyebrow {
+  color: var(--accent);
+}
+.back-link {
+  text-underline-offset: 4px;
+}
+.account-layout {
+  width: min(100% - 32px, 800px);
+  margin: 42px auto 72px;
+}
+.page-heading {
+  margin-bottom: 28px;
+}
+.eyebrow {
+  margin: 0 0 8px;
+  font-size: 1.35rem;
+}
+h1,
+h2,
+p {
+  overflow-wrap: anywhere;
+}
+h1 {
+  margin: 0;
+  font-size: 3rem;
+}
+.account-email,
+.settings-section > p {
+  color: var(--muted-text);
+}
+.account-email {
+  margin: 8px 0 0;
+}
+.settings-section {
+  padding: 24px 0;
+  border-top: 1px solid var(--border);
+}
+.settings-section h2 {
+  margin: 0;
+  font-size: 2.025rem;
+}
+.settings-section > p {
+  margin: 8px 0 18px;
+}
+.settings-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 14px;
+}
+.settings-form label {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+}
+.settings-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+}
+.button {
+  min-height: 42px;
+  padding: 9px 16px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.button-primary {
+  justify-self: start;
+  color: var(--surface);
+}
+.button-secondary {
+  border-color: var(--accent);
+  background: transparent;
+  color: var(--accent);
+}
+.button-danger {
+  justify-self: start;
+  background: var(--danger);
+  color: var(--surface);
+}
+.danger-section {
+  border-top-color: var(--danger);
+}
+.form-message {
+  grid-column: 1 / -1;
+  min-height: 1.4em;
+  margin: 2px 0 0;
+  color: var(--accent);
+}
+.form-message[data-error="true"] {
+  color: var(--danger);
+}
+
+@media (max-width: 540px) {
+  .account-header {
+    padding-inline: 16px;
+  }
+  .account-layout {
+    margin-top: 28px;
+  }
+  .settings-form {
+    grid-template-columns: 1fr;
+  }
+  .settings-form label {
+    grid-column: 1;
+  }
+  .settings-form button {
+    justify-self: stretch;
+  }
+}
+

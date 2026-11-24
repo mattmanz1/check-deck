@@ -1,0 +1,70 @@
+@import url("https://fonts.googleapis.com/css2?family=Jersey+25&family=Pixelify+Sans:wght@500&display=swap");
+
+:root {
+  --peach: #fbbbad;
+  --seafoam: #30e1b9;
+  --turquoise: #30e1b9;
+  --sea: #0b8a8f;
+  --dark-sea: #32535f;
+  --blue: #4a7a96;
+  --deep-sea: #333f58;
+  --black: #292831;
+  --maroon: #411d31;
+  --red: #631b34;
+  --pink: #ee8695;
+
+  --sidebar-width: 240px;
+  --header-height: 64px;
+  --page-background: var(--seafoam);
+  --surface: var(--peach);
+  --surface-alt: var(--pink);
+  --text: var(--black);
+  --muted-text: var(--maroon);
+  --border: var(--blue);
+  --accent: var(--sea);
+  --accent-hover: var(--turquoise);
+  --danger: var(--red);
+  --focus: var(--pink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+  font-family: "Pixelify Sans", "Jersey 25", sans-serif;
+}
+
+body {
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 1.5rem;
+}
+html.auth-pending body {
+  visibility: hidden;
+}
+button {
+  font: inherit;
+}
+
+input {
+  font-family: "Pixelify Sans", sans-serif;
+  font-size: 1.5rem;
+}
+
+input::placeholder {
+  font-family: "Jersey 25", sans-serif;
+  color: var(--turquoise);
+}
+
+button:focus-visible,
+input:focus-visible,
+a:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
