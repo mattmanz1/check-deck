@@ -164,17 +164,17 @@ function renderTask(task) {
   remove.setAttribute("aria-label", `Remove ${task.title}`);
   remove.addEventListener("click", () => runAction(() => store.deleteTask(task.id)));
   actions.append(status, remove);
-  main.append(title, actions);
+  main.append(actions, title);
   item.append(main);
 
-  if (task.timer) item.append(createTimerPanel(task));
+  if (task.timer) main.append(createTimerPanel(task));
   else {
     const addTimer = document.createElement("button");
     addTimer.className = "timer-toggle";
     addTimer.type = "button";
     addTimer.textContent = "Add timer";
     addTimer.addEventListener("click", () => runAction(() => store.setTimer(task.id, 1500)));
-    item.append(addTimer);
+    main.append(addTimer);
   }
   return item;
 }
@@ -183,7 +183,7 @@ function reconcileTasks() {
   const scrollTop = taskPanelContent.scrollTop;
   const scrollLeft = taskPanelContent.scrollLeft;
   const focused = document.activeElement;
-  const editingTimer = focused?.matches(".timer-controls input") ? {
+  const editingTimer = focused?.matches(".timer-editor input") ? {
     taskId: focused.closest(".task-item").dataset.taskId,
     label: focused.getAttribute("aria-label"),
     value: focused.value,
@@ -223,56 +223,70 @@ function readTimerDuration(minutes, seconds) {
 function createTimerPanel(task) {
   const panel = document.createElement("div");
   panel.className = "timer-panel";
-  const display = document.createElement("span");
+  const stopped = task.timer.state === "stopped";
+  const display = document.createElement(stopped ? "div" : "span");
   display.className = "timer-display";
-  display.setAttribute("role", "timer");
+  if (stopped) {
+    display.className += " timer-editor";
+    display.setAttribute("role", "group");
+    display.setAttribute("aria-label", `Timer duration for ${task.title}`);
+    const minutes = document.createElement("input");
+    const seconds = document.createElement("input");
+    for (const [input, label, max] of [[minutes, "minutes", 1000], [seconds, "seconds", 59]]) {
+      input.type = "number";
+      input.min = "0";
+      input.max = String(max);
+      input.step = "1";
+      input.setAttribute("aria-label", `Timer ${label} for ${task.title}`);
+    }
+    const initial = task.timer.durationSeconds ?? task.timer.remainingSeconds;
+    minutes.value = String(Math.floor(initial / 60)).padStart(2, "0");
+    seconds.value = String(initial % 60).padStart(2, "0");
+    minutes.style.width = `${Math.max(2, minutes.value.length)}ch`;
+    const separator = document.createElement("span");
+    separator.textContent = ":";
+    separator.setAttribute("aria-hidden", "true");
+    display.append(minutes, separator, seconds);
+    const saveDuration = (event) => {
+      if (!readyForEdits()) return;
+      try {
+        const duration = readTimerDuration(minutes, seconds);
+        runAction(() => store.setTimer(task.id, duration));
+      } catch (error) {
+        // Empty/partial values are normal while typing. Validate on blur instead.
+        if (event.type === "change") showError(readableError(error));
+      }
+    };
+    for (const input of [minutes, seconds]) {
+      input.addEventListener("input", saveDuration);
+      input.addEventListener("change", saveDuration);
+    }
+  } else display.setAttribute("role", "timer");
   const controls = document.createElement("div");
   controls.className = "timer-controls";
-  const minutes = document.createElement("input");
-  const seconds = document.createElement("input");
-  for (const [input, label, max] of [[minutes, "minutes", 1000], [seconds, "seconds", 59]]) {
-    input.type = "number";
-    input.min = "0";
-    input.max = String(max);
-    input.step = "1";
-    input.disabled = task.timer.state !== "stopped";
-    input.setAttribute("aria-label", `Timer ${label} for ${task.title}`);
-  }
-  const initial = task.timer.durationSeconds ?? task.timer.remainingSeconds;
-  minutes.value = String(Math.floor(initial / 60));
-  seconds.value = String(initial % 60);
   const makeButton = (label, action) => {
     const button = document.createElement("button");
+    button.className = "timer-action";
     button.type = "button";
     button.textContent = label;
     button.addEventListener("click", () => runAction(action));
     return button;
   };
-  const saveDuration = (event) => {
-    if (!readyForEdits()) return;
-    try {
-      const duration = readTimerDuration(minutes, seconds);
-      runAction(() => store.setTimer(task.id, duration));
-    } catch (error) {
-      // Empty/partial values are normal while typing. Validate on blur instead.
-      if (event.type === "change") showError(readableError(error));
-    }
-  };
-  for (const input of [minutes, seconds]) {
-    input.addEventListener("input", saveDuration);
-    input.addEventListener("change", saveDuration);
+  const completed = task.timer.state !== "stopped" && remainingSeconds(task.timer) === 0;
+  if (completed) controls.append(makeButton("Reset", () => store.stopTimer(task.id)));
+  else {
+    controls.append(makeButton(
+      task.timer.state === "running" ? "Pause" : task.timer.state === "paused" ? "Resume" : "Start",
+      () => store.toggleTimer(task.id),
+    ));
+    if (task.timer.state !== "stopped") controls.append(makeButton("Stop", () => store.stopTimer(task.id)));
   }
-  controls.append(minutes, seconds, makeButton(
-    task.timer.state === "running" ? "Pause" : task.timer.state === "paused" ? "Resume" : "Start",
-    () => store.toggleTimer(task.id),
-  ));
-  if (task.timer.state !== "stopped") controls.append(makeButton("Stop", () => store.stopTimer(task.id)));
   controls.append(makeButton("Remove", () => store.removeTimer(task.id)));
   panel.append(display, controls);
   const sessionStore = store;
   const tick = () => {
     const value = remainingSeconds(task.timer);
-    display.textContent = `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+    if (!stopped) display.textContent = `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
     if (task.timer.state === "running" && value === 0) {
       // Expire after the current render finishes, avoiding recursive rendering.
       queueMicrotask(() => {

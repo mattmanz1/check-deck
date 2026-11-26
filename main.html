@@ -74,20 +74,22 @@
 
     <!-- Expandable task panel -->
     <section id="checklist" class="task-panel collapsed" aria-label="Task list">
-      <button
-        id="task-panel-toggle"
-        class="task-panel-toggle"
-        type="button"
-        aria-controls="task-panel-content"
-        aria-expanded="false"
-        aria-label="Expand task list"
-      >
-        <span class="panel-handle" aria-hidden="true"></span>
-        <span class="panel-toggle-text">My Tasks</span>
-        <span id="task-count" class="task-count">0 tasks</span>
-        <span class="panel-arrow" aria-hidden="true">⌃</span>
-      </button>
-      <p id="task-status" class="task-status" aria-live="polite"></p>
+      <section id="checklist-header">
+        <button
+          id="task-panel-toggle"
+          class="task-panel-toggle"
+          type="button"
+          aria-controls="task-panel-content"
+          aria-expanded="false"
+          aria-label="Expand task list"
+        >
+          <span class="panel-handle" aria-hidden="true"></span>
+          <span class="panel-toggle-text">My Tasks</span>
+          <span id="task-count" class="task-count">0 tasks</span>
+          <span class="panel-arrow" aria-hidden="true">⌃</span>
+        </button>
+        <p id="task-status" class="task-status" aria-live="polite"></p>
+      </section>
       <div id="task-panel-content" class="task-panel-content" inert>
         <div class="checklist-heading">
           <p id="task-error" class="task-error" role="alert" hidden></p>
@@ -100,7 +102,7 @@
             id="task-input"
             name="task"
             type="text"
-            maxlength="120"
+            maxlength="360"
             placeholder="What needs doing?"
             required
             disabled

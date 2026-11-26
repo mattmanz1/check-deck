@@ -5,6 +5,7 @@ import {
     updateProfile
 } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js";
 import { auth } from "./firebase.js";
+import { DISPLAY_NAME_ERROR, isBlankDisplayName } from "./display-name.mjs";
 
 const loginButton = document.getElementById("login-tab");
 const signupButton = document.getElementById("signup-tab");
@@ -18,9 +19,11 @@ const submitButton = document.getElementById("submit-btn");
 const authForm = document.getElementById("auth-form");
 const authMessage = document.getElementById("auth-message");
 let isSignUp = false;
+let authRequestInProgress = false;
+let pendingSignup = null;
 
 onAuthStateChanged(auth, (user) => {
-    if (user) {
+    if (user && !authRequestInProgress && user.uid !== pendingSignup?.user.uid) {
         window.location.replace("main.html");
     }
 });
@@ -47,33 +50,40 @@ loginButton.addEventListener("click", () => setAuthMode(false));
 
 authForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (authRequestInProgress) return;
     authMessage.textContent = "";
+    const signingUp = isSignUp;
+    const email = document.getElementById("email").value.trim();
+    const password = passwordInput.value;
+    const displayName = displayNameInput.value.trim();
 
-    if (isSignUp && passwordInput.value !== confirmPasswordInput.value) {
+    if (signingUp && isBlankDisplayName(displayName)) {
+        authMessage.textContent = DISPLAY_NAME_ERROR;
+        displayNameInput.focus();
+        return;
+    }
+
+    if (signingUp && password !== confirmPasswordInput.value) {
         authMessage.textContent = "Your passwords do not match.";
         confirmPasswordInput.focus();
         return;
     }
 
+    authRequestInProgress = true;
     submitButton.disabled = true;
-    submitButton.textContent = isSignUp ? "Creating account..." : "Logging in...";
+    submitButton.textContent = signingUp ? "Creating account..." : "Logging in...";
 
     try {
-        if (isSignUp) {
-            const credential = await createUserWithEmailAndPassword(
-                auth,
-                document.getElementById("email").value.trim(),
-                passwordInput.value
-            );
-            await updateProfile(credential.user, {
-                displayName: displayNameInput.value.trim()
-            });
+        if (signingUp) {
+            // Retry a failed profile save using the account already created.
+            if (!pendingSignup || auth.currentUser !== pendingSignup.user || pendingSignup.email !== email) {
+                const credential = await createUserWithEmailAndPassword(auth, email, password);
+                pendingSignup = { user: credential.user, email };
+            }
+            await updateProfile(pendingSignup.user, { displayName });
+            pendingSignup = null;
         } else {
-            await signInWithEmailAndPassword(
-                auth,
-                document.getElementById("email").value.trim(),
-                passwordInput.value
-            );
+            await signInWithEmailAndPassword(auth, email, password);
         }
 
         window.location.assign("main.html");
@@ -85,8 +95,11 @@ authForm.addEventListener("submit", async (event) => {
             "auth/too-many-requests": "Too many attempts. Please try again later.",
             "auth/weak-password": "Choose a stronger password with at least 6 characters."
         };
-        authMessage.textContent = messages[error.code] || "Authentication failed. Please try again.";
+        authMessage.textContent = signingUp && pendingSignup?.email === email && auth.currentUser === pendingSignup.user
+            ? "Your account was created, but your display name could not be saved. Submit Sign Up again to retry."
+            : messages[error.code] || "Authentication failed. Please try again.";
     } finally {
+        authRequestInProgress = false;
         submitButton.disabled = false;
         submitButton.textContent = isSignUp ? "Sign Up" : "Log In";
     }

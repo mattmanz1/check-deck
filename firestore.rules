@@ -1,0 +1,66 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // A temporary marker blocks writes while account data is being removed.
+    function writesAllowed(uid) {
+      let userPath = /databases/$(database)/documents/users/$(uid);
+      return !exists(userPath) || get(userPath).data.deletionInProgress == false;
+    }
+
+    function validTimer(timer) {
+      return timer == null || (
+        timer is map &&
+        timer.keys().hasAll(['remainingSeconds', 'state', 'endsAt']) &&
+        timer.keys().hasOnly(['durationSeconds', 'remainingSeconds', 'state', 'endsAt']) &&
+        (!('durationSeconds' in timer) ||
+         (timer.durationSeconds is int &&
+          timer.durationSeconds >= 0 && timer.durationSeconds <= 60000)) &&
+        timer.remainingSeconds is int &&
+        timer.remainingSeconds >= 0 && timer.remainingSeconds <= 60000 &&
+        ((timer.state in ['stopped', 'paused'] && timer.endsAt == null) ||
+         (timer.state == 'running' && timer.endsAt is timestamp))
+      );
+    }
+
+    function validTask(data) {
+      return data.keys().hasAll(['title', 'status', 'createdAt', 'updatedAt', 'timer']) &&
+        data.keys().hasOnly(['title', 'status', 'createdAt', 'updatedAt', 'timer']) &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 360 &&
+        data.status in ['not-started', 'in-progress', 'completed'] &&
+        data.createdAt is timestamp && data.updatedAt is timestamp &&
+        validTimer(data.timer);
+    }
+
+    match /users/{uid}/tasks/{taskId} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && writesAllowed(uid) &&
+        validTask(request.resource.data) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(uid) && writesAllowed(uid) &&
+        validTask(request.resource.data) &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time;
+    }
+
+    // Owners can remove their temporary deletion marker after cleaning up
+    // their tasks, before deleting their authentication account.
+    match /users/{uid} {
+      allow create: if isOwner(uid) &&
+        request.resource.data.keys().hasOnly(['deletionInProgress']) &&
+        request.resource.data.keys().hasAll(['deletionInProgress']) &&
+        request.resource.data.deletionInProgress == true;
+      allow read: if isOwner(uid);
+      allow delete: if isOwner(uid) && resource.data.deletionInProgress == true;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

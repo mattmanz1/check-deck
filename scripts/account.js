@@ -8,7 +8,8 @@ import {
     updateProfile
 } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js";
 import { auth, db } from "./firebase.js";
-import { collection, doc, getDocsFromServer, limit, query, runTransaction, writeBatch } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js";
+import { DISPLAY_NAME_ERROR, isBlankDisplayName } from "./display-name.mjs";
+import { collection, deleteDoc, doc, getDocsFromServer, limit, query, runTransaction, writeBatch } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js";
 
 async function deleteAccountData(user) {
     const marker = doc(db, "users", user.uid);
@@ -30,7 +31,16 @@ async function deleteAccountData(user) {
         await batch.commit();
     }
     if (auth.currentUser !== user) throw new Error("Your session changed. Sign in again to resume deletion.");
+    // Remove the temporary lock while we still have an authenticated session.
+    // Deleting the Auth user first would remove our permission to clean it up.
+    await deleteDoc(marker);
+    if (auth.currentUser !== user) throw new Error("Your session changed. Sign in again to resume deletion.");
     await deleteUser(user);
+    try {
+        window.localStorage.removeItem(`check-deck:tasks:${user.uid}`);
+    } catch {
+        // A storage restriction cannot undo a successfully deleted account.
+    }
 }
 
 const accountEmail = document.getElementById("account-email");
@@ -88,7 +98,12 @@ document.getElementById("name-form")?.addEventListener("submit", async (event) =
     const button = event.currentTarget.querySelector("button[type='submit']");
     const user = auth.currentUser;
     const displayName = displayNameInput.value.trim();
-    if (!user || !displayName) return;
+    if (!user) return;
+    if (isBlankDisplayName(displayName)) {
+        showMessage("name-message", DISPLAY_NAME_ERROR, true);
+        displayNameInput.focus();
+        return;
+    }
 
     button.disabled = true;
     showMessage("name-message", "");

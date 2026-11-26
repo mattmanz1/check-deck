@@ -28,6 +28,7 @@ async function page({ online = true, storage } = {}) {
       this.children = [];
       this.dataset = {};
       this.attributes = {};
+      this.style = {};
       this.listeners = new Map();
       this.value = this.defaultValue = "";
       this.checked = this.disabled = this.hidden = false;
@@ -40,6 +41,9 @@ async function page({ online = true, storage } = {}) {
       }
     }
     replaceChildren(...children) {
+      for (let node = document.activeElement; node; node = node.parent) {
+        if (node === this) { document.activeElement = null; break; }
+      }
       this.children = [];
       if (this === elements.get("task-list")) {
         // Model the scroll reset when replacing the contents of a long list.
@@ -53,8 +57,8 @@ async function page({ online = true, storage } = {}) {
     addEventListener(type, callback) { this.listeners.set(type, callback); }
     fire(type) { return this.listeners.get(type)?.({ type, currentTarget: this, preventDefault() {} }); }
     matches(selector) {
-      if (selector === ".timer-controls input") return this.tag === "input" && this.parent?.className === "timer-controls";
-      if (selector.startsWith(".")) return this.className === selector.slice(1);
+      if (selector === ".timer-editor input") return this.tag === "input" && this.parent?.className?.split(" ").includes("timer-editor");
+      if (selector.startsWith(".")) return this.className?.split(" ").includes(selector.slice(1));
       return selector === this.tag;
     }
     closest(selector) { return this.matches(selector) ? this : this.parent?.closest(selector); }
@@ -127,14 +131,19 @@ async function page({ online = true, storage } = {}) {
     stop() { model.dispose(); },
   };
 }
-const controls = (ui) => ui.get("task-list").children[0].children[1].children[1];
+const timerPanel = (ui) => ui.get("task-list").children[0].querySelectorAll(".timer-panel")[0];
+const controls = (ui) => timerPanel(ui).querySelectorAll(".timer-controls")[0];
 const button = (ui, label) => controls(ui).children.find((element) => element.textContent === label);
+const timerInputs = (ui) => timerPanel(ui).querySelectorAll("input");
 
 test("actions update the DOM before the first cloud snapshot and never disable pending controls", async () => {
   const ui = await page();
   assert.equal(ui.submit.disabled, false);
   ui.add("First");
   assert.equal(ui.get("task-list").children.length, 1);
+  const main = ui.get("task-list").children[0].children[0];
+  assert.equal(main.children[0].className, "task-actions");
+  assert.equal(main.children[1].className, "task-title");
   assert.equal(ui.get("task-input").value, "");
   assert.equal(ui.submit.disabled, false);
   ui.get("task-list").children[0].querySelectorAll("select")[0].value = "completed";
@@ -156,32 +165,53 @@ test("offline timers pause, resume, stop, edit and remove immediately with corre
   ui.get("new-task-timer-seconds").value = "5";
   ui.add("Timer");
   assert.ok(button(ui, "Pause"));
+  assert.equal(timerInputs(ui).length, 0, "running timers must only show the countdown");
+  assert.equal(timerPanel(ui).children[0].textContent, "02:05");
   ui.advance(30000);
   button(ui, "Pause").fire("click");
   assert.ok(button(ui, "Resume"));
-  assert.equal(controls(ui).children[0].value, "2");
-  assert.equal(controls(ui).children[0].disabled, true);
+  assert.equal(timerInputs(ui).length, 0, "paused timers must remain read-only");
+  assert.equal(timerPanel(ui).children[0].textContent, "01:35");
   button(ui, "Resume").fire("click");
   assert.ok(button(ui, "Pause"));
   button(ui, "Stop").fire("click");
   assert.ok(button(ui, "Start"));
   assert.equal(button(ui, "Stop"), undefined);
-  const minutes = controls(ui).children[0];
+  assert.equal(timerInputs(ui).length, 2);
+  assert.equal(timerPanel(ui).children[0].getAttribute("role"), "group");
+  assert.equal(timerInputs(ui)[0].value, "02");
+  assert.equal(timerInputs(ui)[1].value, "05");
+  const minutes = timerInputs(ui)[0];
   minutes.focus();
   minutes.value = "3";
   minutes.fire("input");
   assert.equal(ui.model.tasks[0].timer.durationSeconds, 185);
-  assert.equal(ui.document.activeElement, controls(ui).children[0]);
+  assert.equal(ui.document.activeElement, timerInputs(ui)[0]);
   const start = button(ui, "Start");
-  controls(ui).children[0].fire("change");
+  timerInputs(ui)[0].fire("change");
   assert.equal(button(ui, "Start"), start, "blur after auto-save must not replace the button being clicked");
   button(ui, "Start").fire("click");
+  assert.equal(timerInputs(ui).length, 0);
+  assert.equal(timerPanel(ui).children[0].textContent, "03:05");
   ui.advance(200000);
   await settle();
   assert.equal(ui.model.tasks[0].timer.remainingSeconds, 0);
+  assert.equal(timerInputs(ui).length, 0);
+  assert.equal(timerPanel(ui).children[0].textContent, "00:00");
+  assert.ok(button(ui, "Reset"));
+  assert.equal(button(ui, "Resume"), undefined);
+  assert.equal(button(ui, "Stop"), undefined);
+  button(ui, "Reset").fire("click");
+  assert.equal(ui.model.tasks[0].timer.remainingSeconds, 185);
+  assert.equal(ui.model.tasks[0].timer.state, "stopped");
+  assert.equal(timerInputs(ui).length, 2);
+  assert.equal(timerInputs(ui)[0].value, "03");
+  assert.equal(timerInputs(ui)[1].value, "05");
+  assert.ok(button(ui, "Start"));
+  assert.equal(button(ui, "Reset"), undefined);
   button(ui, "Remove").fire("click");
   assert.equal(ui.model.tasks[0].timer, null);
-  assert.equal(ui.get("task-list").children[0].children[1].textContent, "Add timer");
+  assert.equal(ui.get("task-list").children[0].querySelectorAll(".timer-toggle")[0].textContent, "Add timer");
   assert.equal(ui.requests.length, 0);
   assert.equal(ui.get("task-status").dataset.sync, "warning");
   ui.stop();

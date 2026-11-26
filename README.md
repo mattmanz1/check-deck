@@ -46,4 +46,14 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node --experimental-vm-modules --test tes
 
 ## Account deletion
 
-Account deletion runs in the browser and does not require Cloud Functions. A permanent Firestore marker blocks new task writes while the signed-in user deletes their tasks in batches, then deletes their authentication account. Keep the page open until it finishes; if interrupted, sign in and retry to resume. The marker remains after deletion. Deploy and test the updated Firestore rules before deploying the updated site. Any deletion jobs started by an older backend need administrator review and cleanup.
+Account deletion runs in the browser and does not require Cloud Functions. A
+temporary `deletionInProgress` marker blocks task writes while the signed-in user
+deletes their tasks in batches. The flow then deletes the `users/{uid}` document,
+deletes the authentication account, and clears that account's local checklist
+cache. A completed deletion leaves no UID document or deletion marker in
+Firestore. Keep the page open until it finishes; if interrupted, sign in and
+retry to resume. Deploy the updated Firestore rules before deploying the updated
+site so removal of the temporary marker is permitted. Markers left by accounts
+already deleted with the old flow require administrator cleanup, as those users
+can no longer authenticate. Any deletion jobs started by an older backend also
+need administrator review and cleanup.

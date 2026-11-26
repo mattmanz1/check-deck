@@ -115,7 +115,7 @@ export class ChecklistStore {
 
   createTask(title, timerSeconds = null) {
     title = title.trim();
-    if (!title || title.length > 120) throw new Error("Task title must contain between 1 and 120 characters.");
+    if (!title || title.length > 360) throw new Error("Task title must contain between 1 and 360 characters.");
     let timer = null;
     if (timerSeconds !== null) {
       timer = durationTimer(timerSeconds);
