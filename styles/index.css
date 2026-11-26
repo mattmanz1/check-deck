@@ -12,19 +12,21 @@
   --maroon: #411d31;
   --red: #631b34;
   --pink: #ee8695;
+  --soft-seafoam: #e1efeb;
+  --white: #ffffff;
 
   --sidebar-width: 240px;
   --header-height: 64px;
-  --page-background: var(--seafoam);
-  --surface: var(--peach);
-  --surface-alt: var(--pink);
+  --page-background: var(--soft-seafoam);
+  --surface: var(--white);
+  --surface-alt: var(--peach);
   --text: var(--black);
-  --muted-text: var(--maroon);
-  --border: var(--blue);
+  --muted-text: var(--dark-sea);
+  --border: var(--sea);
   --accent: var(--sea);
   --accent-hover: var(--turquoise);
   --danger: var(--red);
-  --focus: var(--pink);
+  --focus: var(--sea);
 }
 
 * {
@@ -39,13 +41,15 @@ body {
 }
 
 body {
-  background: var(--surface-alt);
+  background: var(--page-background);
   color: var(--text);
   font-size: 1.5rem;
 }
+
 html.auth-pending body {
   visibility: hidden;
 }
+
 button {
   font: inherit;
 }
@@ -69,7 +73,7 @@ select:focus-visible {
 }
 
 /* Landing and sign-in navigation */
-body > header nav {
+body>header nav {
   display: flex;
   justify-content: left;
   padding: 20px;
@@ -78,7 +82,7 @@ body > header nav {
   font-size: 1.8rem;
 }
 
-body > header nav a {
+body>header nav a {
   padding: 5px 20px;
   margin: 10px;
   background: var(--dark-sea);
@@ -87,3 +91,141 @@ body > header nav a {
   border: solid var(--sea) 6px;
 }
 
+main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 40px 24px;
+}
+
+section {
+  margin-bottom: 60px;
+}
+
+#welcome {
+  text-align: center;
+  padding: 40px 20px;
+}
+
+#welcome h1 {
+  font-size: 4rem;
+  margin-bottom: 10px;
+}
+
+#welcome h2 {
+  color: var(--dark-sea);
+}
+
+#welcome p {
+  max-width: 750px;
+  margin: 24px auto;
+  line-height: 1.5;
+}
+
+.primary-button {
+  display: inline-block;
+  background: var(--dark-sea);
+  color: white;
+  border: 4px solid var(--sea);
+  padding: 12px 24px;
+  text-decoration: none;
+  box-shadow: 4px 4px 0 var(--deep-sea);
+}
+
+.primary-button:hover {
+  background: var(--sea);
+}
+
+.primary-button:active {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+
+.steps-container,
+.plans-container {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 24px;
+}
+
+#how-it-works,
+#plans {
+  text-align: center;
+}
+
+.step,
+.plan {
+  flex: 1;
+  min-width: 220px;
+  padding: 24px;
+  background: white;
+  border: 4px solid var(--sea);
+  box-shadow: 5px 5px 0 var(--dark-sea);
+}
+
+.step:nth-child(2) {
+  background: var(--peach);
+}
+
+.step:nth-child(3) {
+  background: #b7e5d9;
+}
+
+.plan:last-child {
+  background: var(--peach);
+}
+
+.plan ul {
+  text-align: left;
+  line-height: 1.8;
+}
+
+.price {
+  font-size: 2.5rem;
+  color: var(--dark-sea);
+}
+
+footer {
+  background: var(--dark-sea);
+  color: var(--pink);
+  text-align: center;
+  padding: 20px;
+}
+
+/* Main game start button */
+
+.press-start {
+  background: var(--turquoise);
+  color: var(--black);
+  border: 4px solid var(--dark-sea);
+  padding: 16px 40px;
+  font-size: 2rem;
+  font-weight: bold;
+  letter-spacing: 2px;
+  box-shadow: 6px 6px 0 var(--deep-sea);
+}
+
+.press-start:hover {
+  background: var(--dark-sea);
+  color: var(--white);
+}
+
+.press-start:active {
+  transform: translate(6px, 6px);
+  box-shadow: none;
+}
+
+#welcome .start-caption {
+  font-size: 1.1rem;
+  color: var(--muted-text);
+  margin-top: 16px;
+}
+
+body>header nav {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+body>header nav a:last-child {
+  margin-left: auto;
+}
