@@ -1,6 +1,7 @@
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js";
 import { auth } from "./firebase.js";
-import { createTask, deleteTask, subscribeToTasks, updateTask, setTimer, startTimer, pauseTimer, stopTimer, removeTimer, expireTimer } from "./tasks.js";
+import { saveTaskChange, subscribeToTasks } from "./tasks.js";
+import { ChecklistStore, remainingSeconds } from "./checklist-store.mjs";
 
 const taskForm = document.querySelector("#task-form");
 const taskInput = document.querySelector("#task-input");
@@ -9,77 +10,98 @@ const newTaskTimerFields = document.querySelector("#new-task-timer");
 const newTaskTimerMinutes = document.querySelector("#new-task-timer-minutes");
 const newTaskTimerSeconds = document.querySelector("#new-task-timer-seconds");
 const taskList = document.querySelector("#task-list");
+const taskPanelContent = document.querySelector("#task-panel-content");
 const emptyState = document.querySelector("#empty-state");
 const taskCount = document.querySelector("#task-count");
 const taskStatus = document.querySelector("#task-status");
 const taskError = document.querySelector("#task-error");
+const timerIntervals = new Map();
+const userStores = new Map();
 
 let currentUser = null;
+let store = null;
 let unsubscribeTasks = null;
-let sessionGeneration = 0;
-let firstServerSnapshotReceived = false;
-let tasks = [];
-let confirmedTasks = [];
-const pendingWrites = new Set();
-const timerIntervals = new Map();
-const expiringTimers = new Set();
-const timerActionQueues = new Map();
+let cloudAvailable = false;
+let connectingSince = Date.now();
+let readError = null;
+let nextReadRetryAt = 0;
+
+function localStorageIfAvailable() {
+  try { return window.localStorage; } catch { return null; }
+}
 
 onAuthStateChanged(auth, (user) => {
-  sessionGeneration += 1;
-  const generation = sessionGeneration;
   unsubscribeTasks?.();
-  clearTimerIntervals();
-  expiringTimers.clear();
-  timerActionQueues.clear();
   unsubscribeTasks = null;
+  store?.dispose();
+  clearTimerIntervals();
   currentUser = user;
-  firstServerSnapshotReceived = false;
-  pendingWrites.clear();
-  tasks = [];
-  confirmedTasks = [];
+  cloudAvailable = false;
+  connectingSince = Date.now();
+  readError = null;
+  nextReadRetryAt = 0;
+  store = null;
   taskForm.reset();
   syncNewTaskTimerFields();
-  taskList.replaceChildren();
-  updateTaskCount();
   clearError();
 
-  if (!user) {
-    setTaskStatus("Sign in to view your tasks.");
-    setTaskActionsDisabled(true);
-    return;
+  if (user) {
+    const sessionStore = new ChecklistStore({
+      userId: user.uid,
+      storage: localStorageIfAvailable(),
+      online: navigator.onLine,
+      send: async (change) => {
+        await saveTaskChange(user, change);
+        if (store === sessionStore) {
+          cloudAvailable = true;
+          connectingSince = null;
+        }
+      },
+      onChange: () => {
+        if (store !== sessionStore) return;
+        reconcileTasks();
+        updateSyncStatus();
+      },
+    });
+    store = sessionStore;
+    userStores.set(user.uid, store);
   }
 
-  setTaskStatus("Loading your tasks...");
-  setTaskActionsDisabled(true);
-  unsubscribeTasks = subscribeToTasks(
-    user,
-    (nextTasks, metadata) => {
-      if (generation !== sessionGeneration || auth.currentUser !== user) return;
-      if (!firstServerSnapshotReceived && metadata.fromCache) {
-        setTaskStatus("Waiting for a connection to load your tasks...");
-        return;
-      }
-      tasks = nextTasks;
-      reconcileTasks();
-      if (!metadata.fromCache && !metadata.hasPendingWrites) {
-        confirmedTasks = nextTasks;
-        firstServerSnapshotReceived = true;
-        setTaskStatus("Tasks synced.");
-        setTaskActionsDisabled(false);
-      } else {
-        setTaskStatus("Waiting for the server to confirm your tasks...");
-        setTaskActionsDisabled(true);
-      }
-    },
-    (error) => {
-      if (generation !== sessionGeneration || auth.currentUser !== user) return;
-      setTaskStatus("Your tasks could not be loaded.");
-      showError(readableError(error));
-      setTaskActionsDisabled(true);
-    },
-  );
+  // A signed-in session is enough to edit, even before the first cloud read.
+  taskForm.querySelectorAll("input, button").forEach((control) => { control.disabled = !user; });
+  reconcileTasks();
+  updateSyncStatus();
+  if (user) {
+    startSubscription();
+    void store.flush();
+  }
 });
+
+function startSubscription() {
+  if (!store || !currentUser) return;
+  unsubscribeTasks?.();
+  nextReadRetryAt = Date.now() + 10000;
+  const sessionStore = store;
+  const user = currentUser;
+  const onError = (error) => {
+    if (store !== sessionStore) return;
+    cloudAvailable = false;
+    readError = readableError(error);
+    nextReadRetryAt = Date.now() + 10000;
+    updateSyncStatus();
+  };
+  try {
+    unsubscribeTasks = subscribeToTasks(user, (nextTasks, metadata) => {
+      if (store !== sessionStore) return;
+      cloudAvailable = !metadata.fromCache;
+      if (cloudAvailable) {
+        connectingSince = null;
+        readError = null;
+      } else if (connectingSince === null) connectingSince = Date.now();
+      sessionStore.receiveTasks(nextTasks, { authoritative: !metadata.fromCache && !metadata.hasPendingWrites });
+    }, onError);
+  } catch (error) { onError(error); }
+}
 
 function syncNewTaskTimerFields() {
   newTaskTimerFields.hidden = !addTimerInput.checked;
@@ -91,37 +113,30 @@ addTimerInput.addEventListener("change", () => {
   if (addTimerInput.checked) newTaskTimerMinutes.focus();
 });
 
-taskForm.addEventListener("submit", async (event) => {
+taskForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  if (!readyForWrites()) return;
-  const title = taskInput.value.trim();
-  if (!title) return;
-  const generation = sessionGeneration;
-  setWritePending("new-task", true);
-  clearError();
-  try {
-    const hasTimer = addTimerInput.checked;
-    const duration = hasTimer ? readTimerDuration(newTaskTimerMinutes, newTaskTimerSeconds) : undefined;
-    if (hasTimer && duration === 0) throw new Error("Enter a timer duration of at least 1 second.");
-    await createTask(currentUser, title, hasTimer, duration);
-    if (generation === sessionGeneration) {
-      taskForm.reset();
-      syncNewTaskTimerFields();
-      taskInput.focus();
-    }
-  } catch (error) {
-    if (generation === sessionGeneration) showError(`Task could not be saved. ${readableError(error)}`);
-  } finally {
-    setWritePending("new-task", false);
-  }
+  if (!readyForEdits()) return;
+  runAction(() => {
+    const duration = addTimerInput.checked ? readTimerDuration(newTaskTimerMinutes, newTaskTimerSeconds) : null;
+    store.createTask(taskInput.value, duration);
+    taskForm.reset();
+    syncNewTaskTimerFields();
+    taskInput.focus();
+  });
 });
+
+function runAction(action) {
+  if (!readyForEdits()) return;
+  clearError();
+  try { action(); }
+  catch (error) { showError(readableError(error)); }
+}
 
 function renderTask(task) {
   const item = document.createElement("li");
   item.className = "task-item";
   item.dataset.status = task.status;
   item.dataset.taskId = task.id;
-
   const main = document.createElement("div");
   main.className = "task-main";
   const title = document.createElement("span");
@@ -140,89 +155,33 @@ function renderTask(task) {
     status.append(option);
   }
   status.value = task.status;
-  status.addEventListener("change", () => changeStatus(task, status));
+  status.addEventListener("change", () => runAction(() => store.setStatus(task.id, status.value)));
 
   const remove = document.createElement("button");
   remove.className = "remove-button";
   remove.type = "button";
   remove.textContent = "Remove";
   remove.setAttribute("aria-label", `Remove ${task.title}`);
-  remove.addEventListener("click", () => removeTask(task, remove));
+  remove.addEventListener("click", () => runAction(() => store.deleteTask(task.id)));
   actions.append(status, remove);
   main.append(title, actions);
   item.append(main);
 
-  if (task.timer) {
-    item.append(createTimerPanel(task, setTaskStatus));
-  } else {
+  if (task.timer) item.append(createTimerPanel(task));
+  else {
     const addTimer = document.createElement("button");
     addTimer.className = "timer-toggle";
     addTimer.type = "button";
     addTimer.textContent = "Add timer";
-    addTimer.addEventListener("click", () => addTaskTimer(task, addTimer));
+    addTimer.addEventListener("click", () => runAction(() => store.setTimer(task.id, 1500)));
     item.append(addTimer);
   }
   return item;
 }
 
-async function addTaskTimer(task, button) {
-  if (!readyForWrites()) return;
-  const generation = sessionGeneration;
-  button.disabled = true;
-  setWritePending(task.id, true);
-  clearError();
-  try {
-    await setTimer(currentUser, task.id, 1500);
-  } catch (error) {
-    if (generation === sessionGeneration) {
-      restoreConfirmedTasks();
-      showError(`Timer could not be saved. ${readableError(error)}`);
-    }
-  } finally {
-    setWritePending(task.id, false);
-    button.disabled = !firstServerSnapshotReceived;
-  }
-}
-
-async function changeStatus(task, select) {
-  if (!readyForWrites()) return;
-  const generation = sessionGeneration;
-  setWritePending(task.id, true);
-  select.disabled = true;
-  clearError();
-  try {
-    await updateTask(currentUser, task.id, { status: select.value });
-  } catch (error) {
-    if (generation === sessionGeneration) {
-      restoreConfirmedTasks();
-      showError(`Task status could not be saved. ${readableError(error)}`);
-    }
-  } finally {
-    setWritePending(task.id, false);
-    select.disabled = !firstServerSnapshotReceived;
-  }
-}
-
-async function removeTask(task, button) {
-  if (!readyForWrites()) return;
-  const generation = sessionGeneration;
-  setWritePending(task.id, true);
-  button.disabled = true;
-  clearError();
-  try {
-    await deleteTask(currentUser, task.id);
-  } catch (error) {
-    if (generation === sessionGeneration) {
-      restoreConfirmedTasks();
-      showError(`Task could not be removed. ${readableError(error)}`);
-    }
-  } finally {
-    setWritePending(task.id, false);
-    button.disabled = !firstServerSnapshotReceived;
-  }
-}
-
 function reconcileTasks() {
+  const scrollTop = taskPanelContent.scrollTop;
+  const scrollLeft = taskPanelContent.scrollLeft;
   const focused = document.activeElement;
   const editingTimer = focused?.matches(".timer-controls input") ? {
     taskId: focused.closest(".task-item").dataset.taskId,
@@ -230,6 +189,7 @@ function reconcileTasks() {
     value: focused.value,
   } : null;
   clearTimerIntervals();
+  const tasks = store?.tasks ?? [];
   const fragment = document.createDocumentFragment();
   for (const task of tasks) fragment.append(renderTask(task));
   taskList.replaceChildren(fragment);
@@ -241,16 +201,17 @@ function reconcileTasks() {
       input.focus({ preventScroll: true });
     }
   }
-  updateTaskCount();
+  taskCount.textContent = `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`;
+  emptyState.hidden = tasks.length !== 0;
+  // Replacing the list can temporarily shrink its scroll container. Restore
+  // the viewport after rebuilding the rows and restoring the active input.
+  taskPanelContent.scrollTop = scrollTop;
+  taskPanelContent.scrollLeft = scrollLeft;
 }
 
 function clearTimerIntervals() {
   for (const interval of timerIntervals.values()) clearInterval(interval);
   timerIntervals.clear();
-}
-
-function remaining(timer) {
-  return timer.state === "running" ? Math.max(0, Math.ceil((timer.endsAt.toMillis() - Date.now()) / 1000)) : timer.remainingSeconds;
 }
 
 function readTimerDuration(minutes, seconds) {
@@ -284,37 +245,39 @@ function createTimerPanel(task) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = label;
-    button.addEventListener("click", () => runTimerAction(task, button, action));
+    button.addEventListener("click", () => runAction(action));
     return button;
   };
-  const saveDuration = (event) => runTimerAction(task, event.currentTarget, () => {
-    return setTimer(currentUser, task.id, readTimerDuration(minutes, seconds));
-  });
-  minutes.addEventListener("change", saveDuration);
-  seconds.addEventListener("change", saveDuration);
-  controls.append(
-    minutes, seconds,
-    makeButton(
-      task.timer.state === "running" ? "Pause" : task.timer.state === "paused" ? "Resume" : "Start",
-      () => task.timer.state === "running" ? pauseTimer(currentUser, task.id) : startTimer(currentUser, task.id),
-    ),
-  );
-  if (task.timer.state !== "stopped") {
-    controls.append(makeButton("Stop", () => stopTimer(currentUser, task.id)));
+  const saveDuration = (event) => {
+    if (!readyForEdits()) return;
+    try {
+      const duration = readTimerDuration(minutes, seconds);
+      runAction(() => store.setTimer(task.id, duration));
+    } catch (error) {
+      // Empty/partial values are normal while typing. Validate on blur instead.
+      if (event.type === "change") showError(readableError(error));
+    }
+  };
+  for (const input of [minutes, seconds]) {
+    input.addEventListener("input", saveDuration);
+    input.addEventListener("change", saveDuration);
   }
-  controls.append(makeButton("Remove", () => removeTimer(currentUser, task.id)));
+  controls.append(minutes, seconds, makeButton(
+    task.timer.state === "running" ? "Pause" : task.timer.state === "paused" ? "Resume" : "Start",
+    () => store.toggleTimer(task.id),
+  ));
+  if (task.timer.state !== "stopped") controls.append(makeButton("Stop", () => store.stopTimer(task.id)));
+  controls.append(makeButton("Remove", () => store.removeTimer(task.id)));
   panel.append(display, controls);
-  const generation = sessionGeneration;
+  const sessionStore = store;
   const tick = () => {
-    const value = remaining(task.timer);
+    const value = remainingSeconds(task.timer);
     display.textContent = `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
-    if (task.timer.state === "running" && value === 0 && !expiringTimers.has(task.id)) {
-      expiringTimers.add(task.id);
-      expireTimer(currentUser, task.id, task.timer.endsAt).catch((error) => {
-        if (generation === sessionGeneration) showError(`Timer could not be stopped. ${readableError(error)}`);
-      }).finally(() => { if (generation === sessionGeneration) expiringTimers.delete(task.id); });
-      clearInterval(timerIntervals.get(task.id));
-      timerIntervals.delete(task.id);
+    if (task.timer.state === "running" && value === 0) {
+      // Expire after the current render finishes, avoiding recursive rendering.
+      queueMicrotask(() => {
+        if (store === sessionStore) store.expireTimer(task.id, task.timer.endsAt);
+      });
     }
   };
   if (task.timer.state === "running") timerIntervals.set(task.id, setInterval(tick, 1000));
@@ -322,60 +285,65 @@ function createTimerPanel(task) {
   return panel;
 }
 
-async function runTimerAction(task, button, action) {
-  if (!readyForWrites()) return;
-  const generation = sessionGeneration;
-  button.disabled = true;
-  clearError();
-  const previous = timerActionQueues.get(task.id) ?? Promise.resolve();
-  const operation = previous.then(() => {
-    if (generation !== sessionGeneration || !readyForWrites()) return;
-    return action();
-  });
-  timerActionQueues.set(task.id, operation);
-  try { await operation; }
-  catch (error) { if (generation === sessionGeneration) showError(`Timer could not be updated. ${readableError(error)}`); }
-  finally {
-    if (timerActionQueues.get(task.id) === operation) timerActionQueues.delete(task.id);
-    if (generation === sessionGeneration) button.disabled = false;
+function updateSyncStatus() {
+  taskStatus.dataset.sync = "normal";
+  if (!store) {
+    taskStatus.textContent = "Sign in to view your tasks.";
+    return;
   }
+  const now = Date.now();
+  const writesStalled = store.oldestPendingAt !== null && now - store.oldestPendingAt >= 8000;
+  const connectionStalled = !cloudAvailable && connectingSince !== null && now - connectingSince >= 8000;
+  const unavailable = !navigator.onLine || readError || store.syncError || writesStalled || connectionStalled;
+  const localNotice = store.storageError || "Changes are saved on this device and will sync automatically.";
+  if (unavailable) {
+    taskStatus.dataset.sync = "warning";
+    taskStatus.textContent = `Cloud sync is unavailable. You can keep working. ${localNotice}${readError ? ` ${readError}` : ""}${store.syncError ? ` ${store.syncError}` : ""}`;
+  } else if (store.storageError) {
+    taskStatus.dataset.sync = "warning";
+    taskStatus.textContent = store.storageError;
+  } else if (store.hasPendingChanges) taskStatus.textContent = "Changes saved on this device. Syncing to cloud...";
+  else if (!cloudAvailable) taskStatus.textContent = "Connecting to cloud. You can keep working with tasks saved on this device.";
+  else taskStatus.textContent = "Tasks synced.";
 }
 
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) reconcileTasks();
+window.addEventListener("offline", () => {
+  store?.setOnline(false);
+  cloudAvailable = false;
+  updateSyncStatus();
+});
+window.addEventListener("online", () => {
+  connectingSince = Date.now();
+  store?.setOnline(true);
+  startSubscription();
+  updateSyncStatus();
+});
+window.addEventListener("beforeunload", (event) => {
+  if (![...userStores.values()].some((sessionStore) => sessionStore.hasPendingChanges)) return;
+  event.preventDefault();
+  event.returnValue = "Your changes have not finished saving to the cloud. Your data may not be saved if you leave.";
 });
 
-function restoreConfirmedTasks() {
-  tasks = confirmedTasks;
-  reconcileTasks();
-}
+setInterval(() => {
+  if (!store) return;
+  void store.flush();
+  if (readError && navigator.onLine && Date.now() >= nextReadRetryAt) startSubscription();
+  updateSyncStatus();
+}, 1000);
 
-function updateTaskCount() {
-  const count = tasks.length;
-  taskCount.textContent = `${count} ${count === 1 ? "task" : "tasks"}`;
-  emptyState.hidden = count !== 0;
-}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    reconcileTasks();
+    void store?.flush();
+    updateSyncStatus();
+  }
+});
 
-function readyForWrites() {
-  return Boolean(currentUser && auth.currentUser === currentUser && firstServerSnapshotReceived);
-}
-
-function setTaskActionsDisabled(disabled) {
-  taskForm.querySelectorAll("input, button").forEach((control) => { control.disabled = disabled; });
-  taskList.querySelectorAll("button, select").forEach((control) => { control.disabled = disabled; });
-}
-
-function setWritePending(key, pending) {
-  if (pending) pendingWrites.add(key);
-  else pendingWrites.delete(key);
-  taskForm.querySelector('button[type="submit"]').disabled = !readyForWrites() || pendingWrites.has("new-task");
-}
-
-function setTaskStatus(message) { taskStatus.textContent = message; }
+function readyForEdits() { return Boolean(store && currentUser && auth.currentUser === currentUser); }
 function showError(message) { taskError.textContent = message; taskError.hidden = false; }
 function clearError() { taskError.textContent = ""; taskError.hidden = true; }
 function readableError(error) {
-  if (error?.code === "permission-denied") return "You do not have permission to change this task.";
-  if (error?.code === "unavailable") return "Check your connection and try again.";
+  if (error?.code === "permission-denied") return "Your account does not have permission to sync these tasks.";
+  if (error?.code === "unavailable") return "Check your connection; cloud sync will retry automatically.";
   return error?.message || "Please try again.";
 }

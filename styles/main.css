@@ -582,6 +582,12 @@ body.sidebar-collapsed .task-panel {
   margin-left: 20px;
 }
 
+.task-status[data-sync="warning"] {
+  padding: 8px 12px;
+  border-left: 3px solid var(--red);
+  background: var(--surface-alt);
+}
+
 @media (max-width: 600px) {
   .sidebar {
     width: 260px;
