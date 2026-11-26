@@ -107,13 +107,26 @@
           />
 
           <label class="timer-option" for="add-timer">
-            <input id="add-timer" type="checkbox" disabled />
+            <input id="add-timer" type="checkbox" aria-controls="new-task-timer" disabled />
             Add timer
           </label>
 
           <button class="primary-button" type="submit" disabled>
             Add task
           </button>
+
+          <fieldset id="new-task-timer" class="new-task-timer" hidden disabled>
+            <legend>Timer duration</legend>
+            <label for="new-task-timer-minutes">
+              Minutes
+              <input id="new-task-timer-minutes" class="quick-time-input" type="number" min="0" max="1000" step="1" value="25" required />
+            </label>
+            <label for="new-task-timer-seconds">
+              Seconds
+              <input id="new-task-timer-seconds" class="quick-time-input" type="number" min="0" max="59" step="1" value="0" required />
+            </label>
+            <p>Starts when you add the task.</p>
+          </fieldset>
         </form>
 
         <ul

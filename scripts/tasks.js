@@ -19,17 +19,25 @@ function taskDocument(user, taskId) {
   return doc(taskCollection(user), taskId);
 }
 
-export function createTask(user, title, hasTimer = false) {
+export function createTask(user, title, hasTimer = false, durationSeconds = 1500) {
   const tasks = taskCollection(user);
   if (typeof title !== "string" || !title.trim() || title.trim().length > 120) {
     throw new Error("Task title must contain between 1 and 120 characters.");
+  }
+  if (hasTimer && (!Number.isInteger(durationSeconds) || durationSeconds < 1 || durationSeconds > 60000)) {
+    throw new Error("Enter a timer duration between 1 and 60000 seconds.");
   }
   return addDoc(tasks, {
     title: title.trim(),
     status: "not-started",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-    timer: hasTimer ? { remainingSeconds: 1500, state: "paused", endsAt: null } : null,
+    timer: hasTimer ? {
+      durationSeconds,
+      remainingSeconds: durationSeconds,
+      state: "running",
+      endsAt: Timestamp.fromMillis(Date.now() + durationSeconds * 1000),
+    } : null,
   });
 }
 
@@ -55,12 +63,21 @@ export function deleteTask(user, taskId) {
   return deleteDoc(taskDocument(user, taskId));
 }
 
+export function removeTimer(user, taskId) {
+  return updateTask(user, taskId, { timer: null });
+}
+
 function changeTimer(user, taskId, calculate) {
   const reference = taskDocument(user, taskId);
   return runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(reference);
     if (!snapshot.exists()) throw new Error("This task no longer exists.");
-    const timer = calculate(snapshot.data().timer);
+    const savedTimer = snapshot.data().timer;
+    // Older timers only stored the remaining time. Preserve that as their duration.
+    const timer = calculate(savedTimer ? {
+      ...savedTimer,
+      durationSeconds: savedTimer.durationSeconds ?? savedTimer.remainingSeconds,
+    } : null);
     if (timer) transaction.update(reference, { timer, updatedAt: serverTimestamp() });
   });
 }
@@ -68,14 +85,14 @@ function changeTimer(user, taskId, calculate) {
 export function setTimer(user, taskId, seconds) {
   if (!Number.isInteger(seconds) || seconds < 0 || seconds > 60000) throw new Error("Enter a duration between 0 and 60000 seconds.");
   return changeTimer(user, taskId, (timer) => {
-    if (timer?.state === "running") throw new Error("Pause the timer before setting its duration.");
-    return { remainingSeconds: seconds, state: "paused", endsAt: null };
+    if (timer && timer.state !== "stopped") throw new Error("Stop the timer before changing its duration.");
+    return { durationSeconds: seconds, remainingSeconds: seconds, state: "stopped", endsAt: null };
   });
 }
 
 export function startTimer(user, taskId) {
   return changeTimer(user, taskId, (timer) => {
-    if (!timer || timer.state !== "paused" || timer.remainingSeconds <= 0) return null;
+    if (!timer || !["stopped", "paused"].includes(timer.state) || timer.remainingSeconds <= 0) return null;
     return { ...timer, state: "running", endsAt: Timestamp.fromMillis(Date.now() + timer.remainingSeconds * 1000) };
   });
 }
@@ -83,14 +100,21 @@ export function startTimer(user, taskId) {
 export function pauseTimer(user, taskId) {
   return changeTimer(user, taskId, (timer) => {
     if (!timer || timer.state !== "running") return null;
-    return { remainingSeconds: Math.max(0, Math.ceil((timer.endsAt.toMillis() - Date.now()) / 1000)), state: "paused", endsAt: null };
+    return { ...timer, remainingSeconds: Math.max(0, Math.ceil((timer.endsAt.toMillis() - Date.now()) / 1000)), state: "paused", endsAt: null };
+  });
+}
+
+export function stopTimer(user, taskId) {
+  return changeTimer(user, taskId, (timer) => {
+    if (!timer) return null;
+    return { ...timer, remainingSeconds: timer.durationSeconds, state: "stopped", endsAt: null };
   });
 }
 
 export function expireTimer(user, taskId, deadline) {
   return changeTimer(user, taskId, (timer) => {
     if (!timer || timer.state !== "running" || !timer.endsAt.isEqual(deadline) || timer.endsAt.toMillis() > Date.now()) return null;
-    return { remainingSeconds: 0, state: "paused", endsAt: null };
+    return { ...timer, remainingSeconds: 0, state: "paused", endsAt: null };
   });
 }
 

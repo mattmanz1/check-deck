@@ -1,10 +1,13 @@
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js";
 import { auth } from "./firebase.js";
-import { createTask, deleteTask, subscribeToTasks, updateTask, setTimer, startTimer, pauseTimer, expireTimer } from "./tasks.js";
+import { createTask, deleteTask, subscribeToTasks, updateTask, setTimer, startTimer, pauseTimer, stopTimer, removeTimer, expireTimer } from "./tasks.js";
 
 const taskForm = document.querySelector("#task-form");
 const taskInput = document.querySelector("#task-input");
 const addTimerInput = document.querySelector("#add-timer");
+const newTaskTimerFields = document.querySelector("#new-task-timer");
+const newTaskTimerMinutes = document.querySelector("#new-task-timer-minutes");
+const newTaskTimerSeconds = document.querySelector("#new-task-timer-seconds");
 const taskList = document.querySelector("#task-list");
 const emptyState = document.querySelector("#empty-state");
 const taskCount = document.querySelector("#task-count");
@@ -20,6 +23,7 @@ let confirmedTasks = [];
 const pendingWrites = new Set();
 const timerIntervals = new Map();
 const expiringTimers = new Set();
+const timerActionQueues = new Map();
 
 onAuthStateChanged(auth, (user) => {
   sessionGeneration += 1;
@@ -27,6 +31,7 @@ onAuthStateChanged(auth, (user) => {
   unsubscribeTasks?.();
   clearTimerIntervals();
   expiringTimers.clear();
+  timerActionQueues.clear();
   unsubscribeTasks = null;
   currentUser = user;
   firstServerSnapshotReceived = false;
@@ -34,6 +39,7 @@ onAuthStateChanged(auth, (user) => {
   tasks = [];
   confirmedTasks = [];
   taskForm.reset();
+  syncNewTaskTimerFields();
   taskList.replaceChildren();
   updateTaskCount();
   clearError();
@@ -75,6 +81,16 @@ onAuthStateChanged(auth, (user) => {
   );
 });
 
+function syncNewTaskTimerFields() {
+  newTaskTimerFields.hidden = !addTimerInput.checked;
+  newTaskTimerFields.disabled = !addTimerInput.checked;
+}
+
+addTimerInput.addEventListener("change", () => {
+  syncNewTaskTimerFields();
+  if (addTimerInput.checked) newTaskTimerMinutes.focus();
+});
+
 taskForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!readyForWrites()) return;
@@ -84,10 +100,13 @@ taskForm.addEventListener("submit", async (event) => {
   setWritePending("new-task", true);
   clearError();
   try {
-    await createTask(currentUser, title, addTimerInput.checked);
+    const hasTimer = addTimerInput.checked;
+    const duration = hasTimer ? readTimerDuration(newTaskTimerMinutes, newTaskTimerSeconds) : undefined;
+    if (hasTimer && duration === 0) throw new Error("Enter a timer duration of at least 1 second.");
+    await createTask(currentUser, title, hasTimer, duration);
     if (generation === sessionGeneration) {
-      taskInput.value = "";
-      addTimerInput.checked = false;
+      taskForm.reset();
+      syncNewTaskTimerFields();
       taskInput.focus();
     }
   } catch (error) {
@@ -204,10 +223,24 @@ async function removeTask(task, button) {
 }
 
 function reconcileTasks() {
+  const focused = document.activeElement;
+  const editingTimer = focused?.matches(".timer-controls input") ? {
+    taskId: focused.closest(".task-item").dataset.taskId,
+    label: focused.getAttribute("aria-label"),
+    value: focused.value,
+  } : null;
   clearTimerIntervals();
   const fragment = document.createDocumentFragment();
   for (const task of tasks) fragment.append(renderTask(task));
   taskList.replaceChildren(fragment);
+  if (editingTimer) {
+    const item = Array.from(taskList.children).find((item) => item.dataset.taskId === editingTimer.taskId);
+    const input = item && Array.from(item.querySelectorAll("input")).find((input) => input.getAttribute("aria-label") === editingTimer.label);
+    if (input && !input.disabled) {
+      input.value = editingTimer.value;
+      input.focus({ preventScroll: true });
+    }
+  }
   updateTaskCount();
 }
 
@@ -218,6 +251,12 @@ function clearTimerIntervals() {
 
 function remaining(timer) {
   return timer.state === "running" ? Math.max(0, Math.ceil((timer.endsAt.toMillis() - Date.now()) / 1000)) : timer.remainingSeconds;
+}
+
+function readTimerDuration(minutes, seconds) {
+  const m = Number(minutes.value), s = Number(seconds.value);
+  if (!minutes.value.trim() || !seconds.value.trim() || !Number.isInteger(m) || !Number.isInteger(s) || m < 0 || s < 0 || s > 59 || m * 60 + s > 60000) throw new Error("Enter whole minutes and seconds, up to 1000 minutes total.");
+  return m * 60 + s;
 }
 
 function createTimerPanel(task) {
@@ -235,9 +274,10 @@ function createTimerPanel(task) {
     input.min = "0";
     input.max = String(max);
     input.step = "1";
+    input.disabled = task.timer.state !== "stopped";
     input.setAttribute("aria-label", `Timer ${label} for ${task.title}`);
   }
-  const initial = remaining(task.timer);
+  const initial = task.timer.durationSeconds ?? task.timer.remainingSeconds;
   minutes.value = String(Math.floor(initial / 60));
   seconds.value = String(initial % 60);
   const makeButton = (label, action) => {
@@ -247,12 +287,22 @@ function createTimerPanel(task) {
     button.addEventListener("click", () => runTimerAction(task, button, action));
     return button;
   };
-  const set = makeButton("Set time", () => {
-    const m = Number(minutes.value), s = Number(seconds.value);
-    if (!minutes.value.trim() || !seconds.value.trim() || !Number.isInteger(m) || !Number.isInteger(s) || m < 0 || s < 0 || s > 59 || m * 60 + s > 60000) throw new Error("Enter whole minutes and seconds, up to 1000 minutes total.");
-    return setTimer(currentUser, task.id, m * 60 + s);
+  const saveDuration = (event) => runTimerAction(task, event.currentTarget, () => {
+    return setTimer(currentUser, task.id, readTimerDuration(minutes, seconds));
   });
-  controls.append(minutes, seconds, set, makeButton("Start", () => startTimer(currentUser, task.id)), makeButton("Pause", () => pauseTimer(currentUser, task.id)));
+  minutes.addEventListener("change", saveDuration);
+  seconds.addEventListener("change", saveDuration);
+  controls.append(
+    minutes, seconds,
+    makeButton(
+      task.timer.state === "running" ? "Pause" : task.timer.state === "paused" ? "Resume" : "Start",
+      () => task.timer.state === "running" ? pauseTimer(currentUser, task.id) : startTimer(currentUser, task.id),
+    ),
+  );
+  if (task.timer.state !== "stopped") {
+    controls.append(makeButton("Stop", () => stopTimer(currentUser, task.id)));
+  }
+  controls.append(makeButton("Remove", () => removeTimer(currentUser, task.id)));
   panel.append(display, controls);
   const generation = sessionGeneration;
   const tick = () => {
@@ -277,9 +327,18 @@ async function runTimerAction(task, button, action) {
   const generation = sessionGeneration;
   button.disabled = true;
   clearError();
-  try { await action(); }
+  const previous = timerActionQueues.get(task.id) ?? Promise.resolve();
+  const operation = previous.then(() => {
+    if (generation !== sessionGeneration || !readyForWrites()) return;
+    return action();
+  });
+  timerActionQueues.set(task.id, operation);
+  try { await operation; }
   catch (error) { if (generation === sessionGeneration) showError(`Timer could not be updated. ${readableError(error)}`); }
-  finally { if (generation === sessionGeneration) button.disabled = false; }
+  finally {
+    if (timerActionQueues.get(task.id) === operation) timerActionQueues.delete(task.id);
+    if (generation === sessionGeneration) button.disabled = false;
+  }
 }
 
 document.addEventListener("visibilitychange", () => {
