@@ -51,6 +51,91 @@
     <!-- Full background Study Buddy area -->
     <main class="main-screen">
       <section id="buddy" class="buddy-area" aria-label="Study Buddy home">
+        
+        <!-- chat ----------------------------- -->
+
+        
+
+<section id="buddy" class="buddy-area" aria-label="Study Buddy home">
+
+  <div class="buddy-card">
+
+    <button id="reset-buddy" class="reset-buddy-button" type="button">
+      ↻ Reset Buddy
+    </button>
+
+    <h1>Choose Your Study Buddy!</h1>
+    <p>Pick an egg to discover your new companion.</p>
+
+    <div id="egg-selection" class="egg-selection">
+
+      <button class="egg-option ocean-egg" data-egg="ocean" type="button">
+        <span class="egg-image">🥚</span>
+        <strong>Ocean Egg</strong>
+        <small>A mysterious sea creature</small>
+      </button>
+
+      <button class="egg-option forest-egg" data-egg="forest" type="button">
+        <span class="egg-image">🥚</span>
+        <strong>Forest Egg</strong>
+        <small>A magical forest friend</small>
+      </button>
+
+      <button class="egg-option magic-egg" data-egg="magic" type="button">
+        <span class="egg-image">🥚</span>
+        <strong>Magic Egg</strong>
+        <small>A special magical companion</small>
+      </button>
+
+    </div>
+
+    <div id="buddy-display" hidden>
+
+      <div id="buddy-scene" class="buddy-scene">
+        <div class="buddy-shadow"></div>
+
+        <div id="buddy-character" class="buddy-character">
+          🐣
+        </div>
+
+        <div class="buddy-ground">
+          <div class="grass"></div>
+        </div>
+      </div>
+
+      <h2 id="buddy-name">Baby Buddy</h2>
+      <p id="buddy-stage">Stage 2: Baby</p>
+
+      <div class="xp-container">
+        <div class="xp-label">
+          <span>Experience</span>
+          <span id="buddy-xp">0 / 100 XP</span>
+        </div>
+
+        <progress id="buddy-progress" value="0" max="100"></progress>
+      </div>
+
+      <p id="buddy-message">
+        Complete tasks to help your buddy evolve!
+      </p>
+
+    </div>
+
+  </div>
+</section>
+
+
+  <!-- chat end ----------------------------------- -->
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
         <!-- <div class="welcome-panel">
           <h1>Study Buddy</h1>
 

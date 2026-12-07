@@ -18,7 +18,270 @@ const taskError = document.querySelector("#task-error");
 const timerIntervals = new Map();
 const userStores = new Map();
 
+// chat ----------------------------------------------------
+
+
+// ---------------- Buddy progression system ----------------
+
+
+ 
+// ---------------- Buddy egg and evolution system ----------------
+
+let buddyProgress = {
+  xp: 0,
+  claimedTasks: [],
+  selectedEgg: null
+};
+
 let currentUser = null;
+
+const eggSelection = document.querySelector("#egg-selection");
+const buddyDisplay = document.querySelector("#buddy-display");
+
+const buddyCharacter = document.querySelector("#buddy-character");
+const buddyName = document.querySelector("#buddy-name");
+const buddyStage = document.querySelector("#buddy-stage");
+const buddyXP = document.querySelector("#buddy-xp");
+const buddyProgressBar = document.querySelector("#buddy-progress");
+const buddyMessage = document.querySelector("#buddy-message");
+
+const buddyLevels = [
+  0, 20, 50, 90, 140,
+  210, 300, 410, 550, 720
+];
+
+const buddyTypes = {
+  ocean: {
+    baby: "🐬",
+    evolved: "🐉",
+    babyName: "Ocean Sprout",
+    evolvedName: "Ocean Dragon",
+    color: "#b8e9e9"
+  },
+
+  forest: {
+    baby: "🦊",
+    evolved: "🦌",
+    babyName: "Forest Fox",
+    evolvedName: "Forest Guardian",
+    color: "#bce5c1"
+  },
+
+  magic: {
+    baby: "🦄",
+    evolved: "🐲",
+    babyName: "Magic Unicorn",
+    evolvedName: "Mystic Dragon",
+    color: "#e6c5ed"
+  }
+};
+
+function buddyStorageKey(userId) {
+  return `studyBuddyProgress_${userId}`;
+}
+
+// Load saved progression
+function loadBuddyProgress(userId) {
+  try {
+    const saved = localStorage.getItem(buddyStorageKey(userId));
+
+    buddyProgress = saved
+      ? JSON.parse(saved)
+      : {
+          xp: 0,
+          claimedTasks: [],
+          selectedEgg: null
+        };
+
+    if (
+      !Number.isFinite(buddyProgress.xp) ||
+      buddyProgress.xp < 0 ||
+      !Array.isArray(buddyProgress.claimedTasks) ||
+      !(
+        buddyProgress.selectedEgg === null ||
+        Object.hasOwn(buddyTypes, buddyProgress.selectedEgg)
+      )
+    ) {
+      throw new Error("Invalid buddy data");
+    }
+
+  } catch {
+    buddyProgress = {
+      xp: 0,
+      claimedTasks: [],
+      selectedEgg: null
+    };
+  }
+
+  renderBuddy();
+}
+
+// Save progression
+function saveBuddyProgress() {
+  if (!currentUser) return;
+
+  try {
+    localStorage.setItem(
+      buddyStorageKey(currentUser.uid),
+      JSON.stringify(buddyProgress)
+    );
+  } catch {
+    showError("Could not save your buddy progress.");
+  }
+}
+
+
+
+
+
+
+// Reset buddy for testing
+const resetBuddyButton = document.querySelector("#reset-buddy");
+
+if (resetBuddyButton) {
+  resetBuddyButton.addEventListener("click", () => {
+
+    if (!currentUser) return;
+
+    const confirmReset = confirm(
+      "Are you sure you want to reset your buddy? Your egg selection, XP, and levels will be lost."
+    );
+
+    if (!confirmReset) return;
+
+    buddyProgress = {
+      xp: 0,
+      claimedTasks: [],
+      selectedEgg: null
+    };
+
+    saveBuddyProgress();
+    renderBuddy();
+  });
+}
+// ----------------------------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Egg selection
+if (eggSelection) {
+  eggSelection.addEventListener("click", (event) => {
+
+    const button = event.target.closest("[data-egg]");
+
+    if (!button || buddyProgress.selectedEgg) return;
+
+    const egg = button.dataset.egg;
+
+    if (!Object.hasOwn(buddyTypes, egg)) return;
+
+    buddyProgress.selectedEgg = egg;
+
+    // Egg hatches immediately without XP
+    saveBuddyProgress();
+    renderBuddy();
+  });
+}
+
+// Award XP for completed tasks
+function awardBuddyXP(taskId) {
+  if (!currentUser || !buddyProgress.selectedEgg) return;
+
+  if (buddyProgress.claimedTasks.includes(taskId)) return;
+
+  buddyProgress.claimedTasks.push(taskId);
+  buddyProgress.xp += 10;
+
+  saveBuddyProgress();
+  renderBuddy();
+}
+
+// Render character and leveling
+function renderBuddy() {
+
+  if (
+    !eggSelection ||
+    !buddyDisplay ||
+    !buddyCharacter
+  ) return;
+
+  const egg = buddyProgress.selectedEgg;
+
+  // Show eggs if none has been selected
+  if (!egg) {
+    eggSelection.hidden = false;
+    buddyDisplay.hidden = true;
+    return;
+  }
+
+  // Show selected character
+  eggSelection.hidden = true;
+  buddyDisplay.hidden = false;
+
+  const buddy = buddyTypes[egg];
+  const xp = buddyProgress.xp;
+
+  let level = 1;
+
+  for (let i = 0; i < buddyLevels.length; i++) {
+    if (xp >= buddyLevels[i]) {
+      level = i + 1;
+    }
+  }
+
+  const evolved = level >= 10;
+
+  const currentLevelXP = buddyLevels[level - 1];
+
+  const nextLevelXP = evolved
+    ? currentLevelXP
+    : buddyLevels[level];
+
+  const xpIntoLevel = xp - currentLevelXP;
+  const xpForLevel = nextLevelXP - currentLevelXP;
+
+  buddyCharacter.textContent = evolved
+    ? buddy.evolved
+    : buddy.baby;
+
+  buddyCharacter.style.backgroundColor = buddy.color;
+
+  buddyName.textContent = evolved
+    ? buddy.evolvedName
+    : buddy.babyName;
+
+  buddyStage.textContent = evolved
+    ? "Stage 3: Fully Evolved!"
+    : `Stage 2: Baby Buddy | Level ${level}`;
+
+  buddyXP.textContent = evolved
+    ? `${xp} XP`
+    : `${xpIntoLevel} / ${xpForLevel} XP`;
+
+  buddyProgressBar.max = evolved ? 1 : xpForLevel;
+  buddyProgressBar.value = evolved ? 1 : xpIntoLevel;
+
+  buddyMessage.textContent = evolved
+    ? "Your buddy has reached its final evolution!"
+    : `${nextLevelXP - xp} XP until Level ${level + 1}!`;
+}
+
+// ---------------- End buddy system ----------------
+
+
+// end chat -----------------------------------------------------
+
 let store = null;
 let unsubscribeTasks = null;
 let cloudAvailable = false;
@@ -36,6 +299,26 @@ onAuthStateChanged(auth, (user) => {
   store?.dispose();
   clearTimerIntervals();
   currentUser = user;
+
+  // chat ---------------------------------------
+  currentUser = user;
+
+if (user) {
+  loadBuddyProgress(user.uid);
+} else {
+  buddyProgress = {
+    xp: 0,
+    claimedTasks: [],
+    selectedEgg: null
+  };
+
+  renderBuddy();
+}
+
+
+  // end chat -----------------------------------
+
+
   cloudAvailable = false;
   connectingSince = Date.now();
   readError = null;
@@ -154,8 +437,36 @@ function renderTask(task) {
     option.textContent = label;
     status.append(option);
   }
+
+
   status.value = task.status;
-  status.addEventListener("change", () => runAction(() => store.setStatus(task.id, status.value)));
+
+  // status.addEventListener("change", () => runAction(() => store.setStatus(task.id, status.value)));
+
+  // chat --------------------------------------------
+
+  
+status.addEventListener("change", () => {
+  runAction(() => {
+    const previousStatus = task.status;
+    const newStatus = status.value;
+
+    store.setStatus(task.id, newStatus);
+
+    if (
+      previousStatus !== "completed" &&
+      newStatus === "completed"
+    ) {
+      awardBuddyXP(task.id);
+    }
+  });
+});
+
+
+  // end chat ----------------------------------------
+
+
+
 
   const remove = document.createElement("button");
   remove.className = "remove-button";

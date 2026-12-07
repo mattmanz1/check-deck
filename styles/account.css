@@ -79,9 +79,11 @@ select:focus-visible {
   border-bottom: 1px solid var(--border);
   background: var(--deep-sea);
 }
-.back-link,
 .eyebrow {
-  color: var(--accent);
+  color: var(--deep-sea)
+}
+.back-link {
+  color: var(--peach);
 }
 .back-link {
   text-underline-offset: 4px;
@@ -152,12 +154,12 @@ h1 {
 }
 .button-primary {
   justify-self: start;
-  color: var(--surface);
+  color: var(--blue);
 }
 .button-secondary {
-  border-color: var(--accent);
+  border-color: var(--peach);
   background: transparent;
-  color: var(--accent);
+  color: var(--peach);
 }
 .button-danger {
   justify-self: start;

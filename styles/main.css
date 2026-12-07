@@ -58,7 +58,7 @@ input {
 
 input::placeholder {
   font-family: "Jersey 25", sans-serif;
-  color: var(--turquoise);
+  color: var(--peach);
 }
 
 button:focus-visible,
@@ -279,6 +279,13 @@ body.sidebar-collapsed .task-panel {
 .task-panel:not(.collapsed) .task-panel-toggle {
   min-height: 56px;
   padding-bottom: 4px;
+}
+
+
+#empty-state.empty-state {
+  margin: 0;
+  color: white;
+  font-size: 20px;
 }
 
 .panel-handle {
@@ -641,6 +648,387 @@ body.sidebar-collapsed .task-panel {
   border-left: 3px solid var(--red);
   background: var(--surface-alt);
 }
+
+/* chat ----------------------------------------------------- */
+
+
+/* Reset buddy testing button */
+
+.buddy-card {
+  position: relative;
+}
+
+.reset-buddy-button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 7px 12px;
+  border: 2px solid var(--sea);
+  border-radius: 8px;
+  background: var(--deep-sea);
+  color: var(--peach);
+  font-size: 16px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.reset-buddy-button:hover {
+  background: var(--sea);
+  color: white;
+  transform: scale(1.04);
+}
+
+@media (max-width: 500px) {
+  .reset-buddy-button {
+    position: static;
+    margin-bottom: 12px;
+  }
+}
+
+
+
+
+/* --------------------- task styling --------------------- */
+
+
+/* ---------------- Completed task styling ---------------- */
+
+.task-item {
+  padding: 12px;
+  border-radius: 12px;
+  transition: background 0.25s ease, opacity 0.25s ease;
+}
+
+.task-item[data-status="completed"] {
+  background: rgba(48, 225, 185, 0.12);
+  border-left: 5px solid var(--seafoam);
+}
+
+.task-item[data-status="completed"] .task-title {
+  color: var(--seafoam);
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+
+.task-item[data-status="completed"] .task-title::before {
+  content: "✓ ";
+  color: var(--seafoam);
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.task-item[data-status="in-progress"] {
+  background: rgba(251, 187, 173, 0.08);
+  border-left: 5px solid var(--peach);
+}
+
+.task-item[data-status="not-started"] {
+  border-left: 5px solid var(--blue);
+}
+
+/* Completed dropdown */
+.status-select {
+  font-weight: bold;
+}
+
+.task-item[data-status="completed"] .status-select {
+  background: var(--seafoam);
+  color: var(--deep-sea);
+  border-color: var(--sea);
+}
+
+
+/* ---------------- Buddy progression ---------------- */
+
+.buddy-card {
+  width: 100%;
+  max-width: 550px;
+  padding: 30px;
+  border-radius: 20px;
+  background: var(--peach);
+  text-align: center;
+  box-shadow: 0 8px 25px var(--blue);
+}
+
+.buddy-card h1 {
+  color: var(--sea);
+}
+
+
+/* ---------------- Study Buddy habitat ---------------- */
+
+.buddy-scene {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 280px;
+  height: 240px;
+  margin: 30px auto;
+  overflow: hidden;
+  border: 5px solid var(--deep-sea);
+  border-radius: 20px;
+  background: linear-gradient(
+    to bottom,
+    #a5dce5 0%,
+    #d8f0e9 70%,
+    #b4dfb3 100%
+  );
+  box-shadow: 0 8px 0 var(--blue);
+}
+
+/* Different habitats for each egg */
+
+.buddy-scene[data-egg="ocean"] {
+  background: linear-gradient(
+    to bottom,
+    #71c9df,
+    #c2eff0 75%,
+    #a1d9c8
+  );
+}
+
+.buddy-scene[data-egg="forest"] {
+  background: linear-gradient(
+    to bottom,
+    #a7d9ae,
+    #d7efc6 75%,
+    #8bc68d
+  );
+}
+
+.buddy-scene[data-egg="magic"] {
+  background: linear-gradient(
+    to bottom,
+    #c4a5e8,
+    #efd8f3 75%,
+    #d1b1e5
+  );
+}
+
+/* Ground platform */
+
+.buddy-ground {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 48px;
+  background: #579b65;
+  border-top: 6px solid #86c77d;
+  z-index: 2;
+}
+
+.grass {
+  position: absolute;
+  top: -10px;
+  left: 10%;
+  width: 80%;
+  height: 10px;
+  background: #86c77d;
+  border-radius: 50%;
+}
+
+/* Character stands on the ground */
+
+.buddy-character {
+  position: absolute;
+  bottom: 36px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 130px;
+  height: 145px;
+  margin: 0;
+  border-radius: 0;
+  background: transparent !important;
+  font-size: 100px;
+  line-height: 1;
+  filter: drop-shadow(0 5px 2px rgba(0, 0, 0, 0.15));
+  transform-origin: bottom center;
+  animation: buddy-idle 2s ease-in-out infinite;
+}
+
+/* Shadow underneath the character */
+
+.buddy-shadow {
+  position: absolute;
+  bottom: 30px;
+  z-index: 2;
+  width: 85px;
+  height: 13px;
+  border-radius: 50%;
+  background: rgba(35, 65, 55, 0.3);
+  animation: shadow-breathe 2s ease-in-out infinite;
+}
+
+@keyframes buddy-idle {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes shadow-breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.3;
+  }
+
+  50% {
+    transform: scale(0.8);
+    opacity: 0.18;
+  }
+}
+
+@media (max-width: 600px) {
+  .buddy-scene {
+    width: 240px;
+    height: 220px;
+  }
+
+  .buddy-character {
+    font-size: 85px;
+  }
+}
+
+
+.xp-container {
+  margin: 25px 0;
+}
+
+.xp-label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-weight: bold;
+}
+
+#buddy-progress {
+  width: 100%;
+  height: 22px;
+  accent-color: var(--seafoam);
+}
+
+#buddy-message {
+  color: var(--maroon);
+  font-size: 22px;
+}
+
+@media (max-width: 600px) {
+  .buddy-card {
+    padding: 20px;
+  }
+
+  .buddy-character {
+    width: 150px;
+    height: 150px;
+    font-size: 85px;
+  }
+}
+
+
+/* ----------------------------------------- */
+
+
+/* ---------------- Egg selection ---------------- */
+
+.egg-selection {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 30px 0;
+}
+
+.egg-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px 8px;
+  border: 3px solid transparent;
+  border-radius: 15px;
+  color: var(--black);
+  cursor: pointer;
+  font: inherit;
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.egg-option:hover {
+  transform: translateY(-6px);
+}
+
+.egg-option:focus-visible {
+  outline: 3px solid var(--deep-sea);
+  outline-offset: 3px;
+}
+
+.ocean-egg {
+  background: #b8e9e9;
+}
+
+.forest-egg {
+  background: #bce5c1;
+}
+
+.magic-egg {
+  background: #e6c5ed;
+}
+
+.egg-option.selected {
+  border-color: var(--sea);
+  box-shadow: 0 0 12px var(--sea);
+}
+
+.egg-image {
+  display: block;
+  font-size: 65px;
+  animation: egg-wiggle 2s infinite ease-in-out;
+}
+
+.egg-option strong {
+  font-size: 21px;
+}
+
+.egg-option small {
+  font-size: 17px;
+}
+
+@keyframes egg-wiggle {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-8deg); }
+  75% { transform: rotate(8deg); }
+}
+
+#buddy-display[hidden],
+#egg-selection[hidden] {
+  display: none;
+}
+
+@media (max-width: 500px) {
+  .egg-selection {
+    grid-template-columns: 1fr;
+  }
+
+  .egg-option {
+    flex-direction: row;
+    text-align: left;
+    padding: 12px;
+  }
+
+  .egg-image {
+    font-size: 48px;
+  }
+}
+
+
+
+/* end chat ------------------------------------------------- */
 
 @media (max-width: 600px) {
   .task-main {
