@@ -89,9 +89,9 @@ const buddyTypes = {
   },
 
   magic: {
-    baby: "images/slime_lvl1.png",
-    evolved: "images/slime_lvl2.png",
-    final: "images/slime_lvl3.png",
+    baby: "images/slime_lvl1.webp",
+    evolved: "images/slime_lvl2.webp",
+    final: "images/slime_lvl3.webp",
 
     babyName: "Slime",
     evolvedName: "Slime",
@@ -305,12 +305,12 @@ function renderBuddy() {
   let image;
   let name;
 
-  if (level >= 12) { // level 10
+  if (level >= 3) { // level 12
     stage = 4;
     image = buddy.final;
     name = buddy.finalName;
 
-  } else if (level >= 5) { // level 5
+  } else if (level >= 2) { // level 5
     stage = 3;
     image = buddy.evolved;
     name = buddy.evolvedName;
