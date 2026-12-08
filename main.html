@@ -51,107 +51,72 @@
     <!-- Full background Study Buddy area -->
     <main class="main-screen">
       <section id="buddy" class="buddy-area" aria-label="Study Buddy home">
-        
-        <!-- chat ----------------------------- -->
+        <div class="buddy-card">
+          <button id="reset-buddy" class="reset-buddy-button" type="button">
+            ↻ Reset Buddy
+          </button>
 
+          <h1>Choose Your Study Buddy!</h1>
+          <p>Pick an egg to discover your new companion.</p>
 
+          <div id="egg-selection" class="egg-selection">
+            <button class="egg-option ocean-egg" data-egg="ocean" type="button">
+              <img
+                class="egg-image"
+                src="images/cacti-egg.webp"
+                alt="Cacti Egg"
+              />
+              <strong>Cacti Egg</strong>
+              <small>A Prickly But Kind Friend</small>
+            </button>
 
-  <div class="buddy-card">
+            <button
+              class="egg-option forest-egg"
+              data-egg="forest"
+              type="button"
+            >
+              <img class="egg-image" src="images/dog-egg.webp" alt="Dog Egg" />
+              <strong>Dog Egg</strong>
+              <small>A Loyal and Energetic Friend</small>
+            </button>
 
-    <button id="reset-buddy" class="reset-buddy-button" type="button">
-      ↻ Reset Buddy
-    </button>
-
-    <h1>Choose Your Study Buddy!</h1>
-    <p>Pick an egg to discover your new companion.</p>
-
-    <div id="egg-selection" class="egg-selection">
-
-      <button class="egg-option ocean-egg" data-egg="ocean" type="button">
-        <img class="egg-image" src="images/cacti-egg.webp" alt="Cacti Egg" />
-        <strong>Cacti Egg</strong>
-        <small>A mysterious sea creature</small>
-      </button>
-
-      <button class="egg-option forest-egg" data-egg="forest" type="button">
-        <img class="egg-image" src="images/dog-egg.webp" alt="Dog Egg" />
-        <strong>Dog Egg</strong>
-        <small>A magical forest friend</small>
-      </button>
-
-      <button class="egg-option magic-egg" data-egg="magic" type="button">
-        <img class="egg-image" src="images/slime-egg.webp" alt="Slime Egg" />
-        <strong>Slime Egg</strong>
-        <small>A special magical companion</small>
-      </button>
-
-    </div>
-
-    <div id="buddy-display" hidden>
-
-      <div id="buddy-scene" class="buddy-scene">
-        <div class="buddy-shadow"></div>
-
-        <div id="buddy-character" class="buddy-character">
-          🐣
-        </div>
-
-        <div class="buddy-ground">
-          <div class="grass"></div>
-        </div>
-      </div>
-
-      <h2 id="buddy-name">Baby Buddy</h2>
-      <p id="buddy-stage">Stage 2: Baby</p>
-
-      <div class="xp-container">
-        <div class="xp-label">
-          <span>Experience</span>
-          <span id="buddy-xp">0 / 100 XP</span>
-        </div>
-
-        <progress id="buddy-progress" value="0" max="100"></progress>
-      </div>
-
-      <p id="buddy-message">
-        Complete tasks to help your buddy evolve!
-      </p>
-
-    </div>
-
-  </div>
-</section>
-
-
-  <!-- chat end ----------------------------------- -->
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        <!-- <div class="welcome-panel">
-          <h1>Study Buddy</h1>
-
-          <p>Your space to focus, study, and grow.</p>
-
-          <div
-            class="buddy-placeholder"
-            role="img"
-            aria-label="Books representing your Study Buddy"
-          >
-            📚
+            <button class="egg-option magic-egg" data-egg="magic" type="button">
+              <img
+                class="egg-image"
+                src="images/slime-egg.webp"
+                alt="Slime Egg"
+              />
+              <strong>Slime Egg</strong>
+              <small>A Squishy Yet Helpful Friend</small>
+            </button>
           </div>
 
-          <p class="buddy-message">
-            Ready to get things done?
-            Add a task below to get started!
-          </p>
-        </div> -->
+          <div id="buddy-display" hidden>
+            <div id="buddy-scene" class="buddy-scene">
+              <div class="buddy-shadow"></div>
+
+              <div id="buddy-character" class="buddy-character">🐣</div>
+
+              <div class="buddy-ground">
+                <div class="grass"></div>
+              </div>
+            </div>
+
+            <h2 id="buddy-name">Baby Buddy</h2>
+            <p id="buddy-stage">Stage 2: Baby</p>
+
+            <div class="xp-container">
+              <div class="xp-label">
+                <span>Experience</span>
+                <span id="buddy-xp">0 / 100 XP</span>
+              </div>
+
+              <progress id="buddy-progress" value="0" max="100"></progress>
+            </div>
+
+            <p id="buddy-message">Complete tasks to help your buddy evolve!</p>
+          </div>
+        </div>
       </section>
     </main>
 
@@ -192,7 +157,12 @@
           />
 
           <label class="timer-option" for="add-timer">
-            <input id="add-timer" type="checkbox" aria-controls="new-task-timer" disabled />
+            <input
+              id="add-timer"
+              type="checkbox"
+              aria-controls="new-task-timer"
+              disabled
+            />
             Add timer
           </label>
 
@@ -204,11 +174,29 @@
             <legend>Timer duration</legend>
             <label for="new-task-timer-minutes">
               Minutes
-              <input id="new-task-timer-minutes" class="quick-time-input" type="number" min="0" max="1000" step="1" value="25" required />
+              <input
+                id="new-task-timer-minutes"
+                class="quick-time-input"
+                type="number"
+                min="0"
+                max="1000"
+                step="1"
+                value="25"
+                required
+              />
             </label>
             <label for="new-task-timer-seconds">
               Seconds
-              <input id="new-task-timer-seconds" class="quick-time-input" type="number" min="0" max="59" step="1" value="0" required />
+              <input
+                id="new-task-timer-seconds"
+                class="quick-time-input"
+                type="number"
+                min="0"
+                max="59"
+                step="1"
+                value="0"
+                required
+              />
             </label>
             <p>Starts when you add the task.</p>
           </fieldset>

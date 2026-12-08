@@ -31,12 +31,15 @@ async function deleteAccountData(user) {
         await batch.commit();
     }
     if (auth.currentUser !== user) throw new Error("Your session changed. Sign in again to resume deletion.");
+    await deleteDoc(doc(db, "users", user.uid, "buddy", "progress"));
+    if (auth.currentUser !== user) throw new Error("Your session changed. Sign in again to resume deletion.");
     // Remove the temporary lock while we still have an authenticated session.
     // Deleting the Auth user first would remove our permission to clean it up.
     await deleteDoc(marker);
     if (auth.currentUser !== user) throw new Error("Your session changed. Sign in again to resume deletion.");
     await deleteUser(user);
     try {
+        window.localStorage.removeItem(`studyBuddyProgress_${user.uid}`);
         window.localStorage.removeItem(`check-deck:tasks:${user.uid}`);
     } catch {
         // A storage restriction cannot undo a successfully deleted account.
