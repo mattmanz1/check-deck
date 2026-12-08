@@ -1,6 +1,7 @@
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js";
 import { auth } from "./firebase.js";
 import { saveTaskChange, subscribeToTasks } from "./tasks.js";
+import { loadBuddyProgress as loadCloudBuddyProgress, saveBuddyProgress as saveCloudBuddyProgress } from "./buddy.js";
 import { ChecklistStore, remainingSeconds } from "./checklist-store.mjs";
 
 const taskForm = document.querySelector("#task-form");
@@ -33,7 +34,8 @@ const userStores = new Map();
 let buddyProgress = {
   xp: 0,
   claimedTasks: [],
-  selectedEgg: null
+  selectedEgg: null,
+  level: 1
 };
 
 let currentUser = null;
@@ -55,6 +57,14 @@ const buddyLevels = [
   210, 300, 410, 550, 720,
   900, 1100
 ];
+
+function buddyLevelForXP(xp) {
+  let level = 1;
+  for (let i = 0; i < buddyLevels.length; i++) {
+    if (xp >= buddyLevels[i]) level = i + 1;
+  }
+  return level;
+}
 
 // Character types
 const buddyTypes = {
@@ -97,20 +107,36 @@ function buddyStorageKey(userId) {
   return `studyBuddyProgress_${userId}`;
 }
 
-function loadBuddyProgress(userId) {
+function defaultBuddyProgress() {
+  return {
+    xp: 0,
+    claimedTasks: [],
+    selectedEgg: null,
+    level: 1
+  };
+}
+
+function saveBuddyProgressLocally(userId) {
   try {
-    const saved = localStorage.getItem(buddyStorageKey(userId));
+    localStorage.setItem(
+      buddyStorageKey(userId),
+      JSON.stringify(buddyProgress)
+    );
+  } catch {
+    showError("Could not save your buddy progress locally.");
+  }
+}
+
+async function loadBuddyProgress(user) {
+  try {
+    const saved = localStorage.getItem(buddyStorageKey(user.uid));
 
     buddyProgress = saved
       ? JSON.parse(saved)
-      : {
-          xp: 0,
-          claimedTasks: [],
-          selectedEgg: null
-        };
+      : defaultBuddyProgress();
 
     if (
-      !Number.isFinite(buddyProgress.xp) ||
+      !Number.isInteger(buddyProgress.xp) ||
       buddyProgress.xp < 0 ||
       !Array.isArray(buddyProgress.claimedTasks) ||
       !(
@@ -122,27 +148,48 @@ function loadBuddyProgress(userId) {
     }
 
   } catch {
-    buddyProgress = {
-      xp: 0,
-      claimedTasks: [],
-      selectedEgg: null
-    };
+    buddyProgress = defaultBuddyProgress();
   }
 
+  buddyProgress.level = buddyLevelForXP(buddyProgress.xp);
   renderBuddy();
+
+  try {
+    const cloudProgress = await loadCloudBuddyProgress(user);
+    if (currentUser !== user) return;
+
+    if (cloudProgress) {
+      buddyProgress = {
+        ...buddyProgress,
+        ...cloudProgress,
+        claimedTasks: buddyProgress.claimedTasks
+      };
+      buddyProgress.level = buddyLevelForXP(buddyProgress.xp);
+      saveBuddyProgressLocally(user.uid);
+      renderBuddy();
+    } else {
+      saveBuddyProgressToCloud(user);
+    }
+  } catch {
+    // Local storage keeps the buddy usable while Firebase is unavailable.
+  }
+}
+
+function saveBuddyProgressToCloud(user) {
+  saveCloudBuddyProgress(user, {
+    ...buddyProgress,
+    level: buddyLevelForXP(buddyProgress.xp)
+  }).catch(() => {
+    // Local storage remains the offline fallback; the next auth load retries migration.
+  });
 }
 
 function saveBuddyProgress() {
   if (!currentUser) return;
 
-  try {
-    localStorage.setItem(
-      buddyStorageKey(currentUser.uid),
-      JSON.stringify(buddyProgress)
-    );
-  } catch {
-    showError("Could not save your buddy progress.");
-  }
+  buddyProgress.level = buddyLevelForXP(buddyProgress.xp);
+  saveBuddyProgressLocally(currentUser.uid);
+  saveBuddyProgressToCloud(currentUser);
 }
 
 
@@ -168,7 +215,8 @@ if (resetBuddyButton) {
     buddyProgress = {
       xp: 0,
       claimedTasks: [],
-      selectedEgg: null
+      selectedEgg: null,
+      level: 1
     };
 
     saveBuddyProgress();
@@ -238,23 +286,19 @@ function renderBuddy() {
   if (!egg) {
     eggSelection.hidden = false;
     buddyDisplay.hidden = true;
+    if (resetBuddyButton) resetBuddyButton.hidden = true;
     return;
   }
 
   // Show selected character
   eggSelection.hidden = true;
   buddyDisplay.hidden = false;
+  if (resetBuddyButton) resetBuddyButton.hidden = false;
 
   const buddy = buddyTypes[egg];
   const xp = buddyProgress.xp;
 
-  let level = 1;
-
-  for (let i = 0; i < buddyLevels.length; i++) {
-    if (xp >= buddyLevels[i]) {
-      level = i + 1;
-    }
-  }
+  const level = buddyLevelForXP(xp);
 
   // Evolution stages
   let stage;
@@ -348,13 +392,9 @@ onAuthStateChanged(auth, (user) => {
   currentUser = user;
 
 if (user) {
-  loadBuddyProgress(user.uid);
+  void loadBuddyProgress(user);
 } else {
-  buddyProgress = {
-    xp: 0,
-    claimedTasks: [],
-    selectedEgg: null
-  };
+  buddyProgress = defaultBuddyProgress();
 
   renderBuddy();
 }

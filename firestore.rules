@@ -36,6 +36,15 @@ service cloud.firestore {
         validTimer(data.timer);
     }
 
+    function validBuddy(data) {
+      return data.keys().hasAll(['selectedEgg', 'xp', 'level', 'updatedAt']) &&
+        data.keys().hasOnly(['selectedEgg', 'xp', 'level', 'updatedAt']) &&
+        data.selectedEgg in [null, 'ocean', 'forest', 'magic'] &&
+        data.xp is int && data.xp >= 0 &&
+        data.level is int && data.level >= 1 && data.level <= 12 &&
+        data.updatedAt is timestamp;
+    }
+
     match /users/{uid}/tasks/{taskId} {
       allow read, delete: if isOwner(uid);
       allow create: if isOwner(uid) && writesAllowed(uid) &&
@@ -46,6 +55,14 @@ service cloud.firestore {
         validTask(request.resource.data) &&
         request.resource.data.createdAt == resource.data.createdAt &&
         request.resource.data.updatedAt == request.time;
+    }
+
+    match /users/{uid}/buddy/progress {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && writesAllowed(uid) &&
+        validBuddy(request.resource.data) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(uid);
     }
 
     // Owners can remove their temporary deletion marker after cleaning up

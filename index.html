@@ -1,121 +1,108 @@
 <!doctype html>
 <html lang="en">
+  <head>
+    <link rel="icon" type="image/png" href="images/study-buddy-favicon.png" />
+    <link rel="stylesheet" href="styles/index.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Study Buddy</title>
+  </head>
 
-<head>
-  <link rel="icon" type="image/png" href="images/study-buddy-favicon.png" />
-  <link rel="stylesheet" href="styles/index.css" />
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Study Buddy</title>
-</head>
+  <body>
+    <header>
+      <nav>
+        <a href="index.html">
+          <img src="images/study-buddy-favicon.png" alt="Study Buddy Home" />
+        </a>
 
-<body>
-  <header>
-    <nav>
-      <a href="index.html">
-        <img src="images/study-buddy-favicon.png" alt="Study Buddy Home" />
-      </a>
+        <a href="#plans">Features &amp; Pricing</a>
+        <a href="sign-in.html">Log In / Sign Up</a>
+      </nav>
+    </header>
 
-      <a href="#plans">Features &amp; Pricing</a>
-      <a href="sign-in.html">Log In / Sign Up</a>
-    </nav>
-  </header>
+    <main>
+      <!-- Introduction -->
+      <section id="welcome">
+        <h1>Study. Play. Grow.</h1>
+        <h2>Your little companion to big achievements!</h2>
 
-  <main>
-    <!-- Introduction -->
-    <section id="welcome">
-      <h1>Study. Play. Grow.</h1>
-      <h2>Your little companion to big achievements!</h2>
+        <p>
+          Turn your study sessions into an adventure. Complete tasks, earn
+          rewards, and watch your virtual companion grow!
+        </p>
 
-      <p>
-        Turn your study sessions into an adventure.
-        Complete tasks, earn rewards, and watch your
-        virtual companion grow!
-      </p>
+        <a class="primary-button" href="sign-in.html"> Get Started for Free </a>
+      </section>
 
-      <a class="primary-button" href="sign-in.html">
-        Get Started for Free
-      </a>
-    </section>
+      <!-- How the game works -->
+      <section id="how-it-works">
+        <h2>How It Works</h2>
 
-    <!-- How the game works -->
-    <section id="how-it-works">
-      <h2>How It Works</h2>
+        <div class="steps-container">
+          <div class="step">
+            <h3>Study</h3>
+            <p>Create tasks and track your study time.</p>
+          </div>
 
-      <div class="steps-container">
-        <div class="step">
-          <h3>Study</h3>
-          <p>
-            Create tasks and track your study time.
-          </p>
+          <div class="step">
+            <h3>Earn</h3>
+            <p>Complete tasks and earn rewards for studying.</p>
+          </div>
+
+          <div class="step">
+            <h3>Grow</h3>
+            <p>
+              Raise your virtual pet as you work toward your academic goals.
+            </p>
+          </div>
         </div>
+      </section>
 
-        <div class="step">
-          <h3>Earn</h3>
-          <p>
-            Complete tasks and earn rewards for studying.
-          </p>
+      <!-- Features and pricing -->
+      <section id="plans">
+        <h2>Features &amp; Pricing</h2>
+
+        <div class="plans-container">
+          <!-- Free plan -->
+          <div class="plan">
+            <h3>Study Buddy Free</h3>
+            <p class="price">$0 / month</p>
+
+            <ul>
+              <li>Personal task list</li>
+              <li>Study timer</li>
+              <li>Virtual companion</li>
+              <li>Pet progression</li>
+              <li>Cloud-saved progress</li>
+            </ul>
+
+            <a class="primary-button press-start" href="sign-in.html">
+              ▶ PRESS START
+            </a>
+
+            <p class="start-caption">Your adventure begins here.</p>
+          </div>
+
+          <!-- Future premium plan -->
+          <div class="plan">
+            <h3>Study Buddy+</h3>
+            <p class="price">$2.99 / month</p>
+            <p>Coming Soon!</p>
+
+            <ul>
+              <li>Everything in the Free plan</li>
+              <li>Exclusive virtual pets</li>
+              <li>Additional pet accessories</li>
+              <li>Custom environments</li>
+              <li>Advanced study statistics</li>
+            </ul>
+          </div>
         </div>
+      </section>
+    </main>
 
-        <div class="step">
-          <h3>Grow</h3>
-          <p>
-            Raise your virtual pet as you work toward
-            your academic goals.
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Features and pricing -->
-    <section id="plans">
-      <h2>Features &amp; Pricing</h2>
-
-      <div class="plans-container">
-
-        <!-- Free plan -->
-        <div class="plan">
-          <h3>Study Buddy Free</h3>
-          <p class="price">$0 / month</p>
-
-          <ul>
-            <li>Personal task list</li>
-            <li>Study timer</li>
-            <li>Virtual companion</li>
-            <li>Pet progression</li>
-            <li>Cloud-saved progress</li>
-          </ul>
-
-          <a class="primary-button press-start" href="sign-in.html">
-            ▶ PRESS START
-          </a>
-
-          <p class="start-caption">Your adventure begins here.</p>
-
-        </div>
-
-        <!-- Future premium plan -->
-        <div class="plan">
-          <h3>Study Buddy+</h3>
-          <p class="price">$2.99 / month</p>
-          <p>Coming Soon!</p>
-
-          <ul>
-            <li>Everything in the Free plan</li>
-            <li>Exclusive virtual pets</li>
-            <li>Additional pet accessories</li>
-            <li>Custom environments</li>
-            <li>Advanced study statistics</li>
-          </ul>
-        </div>
-
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <p>&copy; 2026 Study Buddy</p>
-  </footer>
-</body>
-
+    <footer>
+      <p>&copy; 2026 Study Buddy</p>
+    </footer>
+  </body>
 </html>

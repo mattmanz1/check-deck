@@ -1,8 +1,11 @@
 # Tasklist
 
-Disable switchin login/signup tabs while authenctication is processing to prevent users from switching forms mid-request.
-    I'm not sure if I'm going to impliment this one - It doesn't seem to cause any issues for the anthentication flow, just a visual disparity on the page.
-
 resizable task pannel?
+The input box for tasks should wrap the text instead of scrolling sideways
+    Mobile site usablity?
 
-The get started button on the index page should direct a user directly to the create account section, instead of the sign in.
+Task timers are in a terrible color right now.
+
+tasks of the same name overwrite each other
+
+When the staus bar updates, it will close a dropdown menu that is currently open.
