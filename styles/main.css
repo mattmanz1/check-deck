@@ -367,8 +367,13 @@ body.sidebar-collapsed .task-panel {
   min-width: 0;
   margin: 0;
   padding: 10px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--peach);
   border-radius: 8px;
+  color: var(--seafoam);
+}
+
+legend {
+  color: white;
 }
 
 .new-task-timer[hidden] {
