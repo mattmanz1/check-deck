@@ -850,6 +850,21 @@ body.sidebar-collapsed .task-panel {
   animation: buddy-idle 2s ease-in-out infinite;
 }
 
+.buddy-character img {
+  width: 180px;
+  height: 180px;
+  max-width: none;
+
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+
+  transform: translateX(-50%);
+
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+
 /* Shadow underneath the character */
 
 .buddy-shadow {
@@ -919,6 +934,15 @@ body.sidebar-collapsed .task-panel {
   font-size: 22px;
 }
 
+.buddy-image {
+  width: 100px;
+  height: 100px;
+  object-fit: cover;
+  object-position: center bottom;
+}
+
+
+
 @media (max-width: 600px) {
   .buddy-card {
     padding: 20px;
@@ -986,8 +1010,11 @@ body.sidebar-collapsed .task-panel {
 }
 
 .egg-image {
+  width: 150px;
+  height: 120px;
+  object-fit: contain;
   display: block;
-  font-size: 65px;
+  image-rendering: pixelated;
   animation: egg-wiggle 2s infinite ease-in-out;
 }
 
@@ -1051,4 +1078,3 @@ body.sidebar-collapsed .task-panel {
 .pixel-art {
   image-rendering: pixelated;
 }
-

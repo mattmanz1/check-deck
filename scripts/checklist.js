@@ -27,6 +27,9 @@ const userStores = new Map();
  
 // ---------------- Buddy egg and evolution system ----------------
 
+
+// ---------------- BUDDY PROGRESSION SYSTEM ----------------
+
 let buddyProgress = {
   xp: 0,
   claimedTasks: [],
@@ -35,6 +38,7 @@ let buddyProgress = {
 
 let currentUser = null;
 
+// HTML elements
 const eggSelection = document.querySelector("#egg-selection");
 const buddyDisplay = document.querySelector("#buddy-display");
 
@@ -45,42 +49,54 @@ const buddyXP = document.querySelector("#buddy-xp");
 const buddyProgressBar = document.querySelector("#buddy-progress");
 const buddyMessage = document.querySelector("#buddy-message");
 
+// XP needed for each level
 const buddyLevels = [
   0, 20, 50, 90, 140,
-  210, 300, 410, 550, 720
+  210, 300, 410, 550, 720,
+  900, 1100
 ];
 
+// Character types
 const buddyTypes = {
   ocean: {
-    baby: "🐬",
-    evolved: "🐉",
-    babyName: "Ocean Sprout",
-    evolvedName: "Ocean Dragon",
-    color: "#b8e9e9"
+    baby: "images/cactus_lvl1.webp",
+    evolved: "images/cactus_lvl2.webp",
+    final: "images/cactus_lvl3.webp",
+
+    babyName: "Cactus",
+    evolvedName: "Cactus",
+    finalName: "Cactus",
   },
 
   forest: {
-    baby: "🦊",
-    evolved: "🦌",
-    babyName: "Forest Fox",
-    evolvedName: "Forest Guardian",
-    color: "#bce5c1"
+    baby: "images/dog_lvl1.png",
+    evolved: "images/dog_lvl2.png",
+    final: "images/dog_lvl3.png",
+
+    babyName: "Dog",
+    evolvedName: "Dog",
+    finalName: "Dog",
   },
 
   magic: {
-    baby: "🦄",
-    evolved: "🐲",
-    babyName: "Magic Unicorn",
-    evolvedName: "Mystic Dragon",
-    color: "#e6c5ed"
+    baby: "images/slime_lvl1.png",
+    evolved: "images/slime_lvl2.png",
+    final: "images/slime_lvl3.png",
+
+    babyName: "Slime",
+    evolvedName: "Slime",
+    finalName: "Slime",
   }
 };
+
+
+
+// ---------------- BUDDY STORAGE ----------------
 
 function buddyStorageKey(userId) {
   return `studyBuddyProgress_${userId}`;
 }
 
-// Load saved progression
 function loadBuddyProgress(userId) {
   try {
     const saved = localStorage.getItem(buddyStorageKey(userId));
@@ -116,7 +132,6 @@ function loadBuddyProgress(userId) {
   renderBuddy();
 }
 
-// Save progression
 function saveBuddyProgress() {
   if (!currentUser) return;
 
@@ -129,6 +144,7 @@ function saveBuddyProgress() {
     showError("Could not save your buddy progress.");
   }
 }
+
 
 
 
@@ -240,40 +256,68 @@ function renderBuddy() {
     }
   }
 
-  const evolved = level >= 10;
+  // Evolution stages
+  let stage;
+  let image;
+  let name;
 
+  if (level >= 12) { // level 10
+    stage = 4;
+    image = buddy.final;
+    name = buddy.finalName;
+
+  } else if (level >= 5) { // level 5
+    stage = 3;
+    image = buddy.evolved;
+    name = buddy.evolvedName;
+
+  } else {
+    stage = 2;
+    image = buddy.baby;
+    name = buddy.babyName;
+  }
+
+  // Display buddy image
+  buddyCharacter.innerHTML = `
+    <img
+      src="${image}"
+      alt="${name}"
+    />
+  `;
+
+  buddyCharacter.style.backgroundColor = "transparent";
+
+  // Update buddy name and stage
+  buddyName.textContent = name;
+
+  buddyStage.textContent =
+    `Stage ${stage}: ${name} | Level ${level}`;
+
+  // Calculate XP progress
   const currentLevelXP = buddyLevels[level - 1];
 
-  const nextLevelXP = evolved
+  const nextLevelXP = level >= 12
     ? currentLevelXP
     : buddyLevels[level];
 
   const xpIntoLevel = xp - currentLevelXP;
   const xpForLevel = nextLevelXP - currentLevelXP;
 
-  buddyCharacter.textContent = evolved
-    ? buddy.evolved
-    : buddy.baby;
-
-  buddyCharacter.style.backgroundColor = buddy.color;
-
-  buddyName.textContent = evolved
-    ? buddy.evolvedName
-    : buddy.babyName;
-
-  buddyStage.textContent = evolved
-    ? "Stage 3: Fully Evolved!"
-    : `Stage 2: Baby Buddy | Level ${level}`;
-
-  buddyXP.textContent = evolved
+  // Update XP display
+  buddyXP.textContent = level >= 12
     ? `${xp} XP`
     : `${xpIntoLevel} / ${xpForLevel} XP`;
 
-  buddyProgressBar.max = evolved ? 1 : xpForLevel;
-  buddyProgressBar.value = evolved ? 1 : xpIntoLevel;
+  // Update progress bar
+  buddyProgressBar.max = level >= 10 ? 1 : xpForLevel;
 
-  buddyMessage.textContent = evolved
-    ? "Your buddy has reached its final evolution!"
+  buddyProgressBar.value = level >= 12
+    ? 1
+    : xpIntoLevel;
+
+  // Update buddy message
+  buddyMessage.textContent = level >= 12
+    ? "Your buddy has reached its legendary final evolution!"
     : `${nextLevelXP - xp} XP until Level ${level + 1}!`;
 }
 
