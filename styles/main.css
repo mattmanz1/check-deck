@@ -388,6 +388,7 @@ legend {
 
 .new-task-timer input {
   width: 5rem;
+  color: black;
 }
 
 .new-task-timer p {
