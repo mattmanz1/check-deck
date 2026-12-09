@@ -52,8 +52,9 @@ const buddyProgressBar = document.querySelector("#buddy-progress");
 const buddyMessage = document.querySelector("#buddy-message");
 
 // XP needed for each level
+// 0, 20, 50, 90, 140, 210, 300, 410, 550, 720, 900, 1100
 const buddyLevels = [
-  0, 20, 50, 90, 140,
+  0, 10, 20, 30, 140,
   210, 300, 410, 550, 720,
   900, 1100
 ];
@@ -79,9 +80,9 @@ const buddyTypes = {
   },
 
   forest: {
-    baby: "images/dog_lvl1.png",
-    evolved: "images/dog_lvl2.png",
-    final: "images/dog_lvl3.png",
+    baby: "images/dog_lvl1.webp",
+    evolved: "images/dog_lvl2.webp",
+    final: "images/dog_lvl3.webp",
 
     babyName: "Dog",
     evolvedName: "Dog",
@@ -96,7 +97,17 @@ const buddyTypes = {
     babyName: "Slime",
     evolvedName: "Slime",
     finalName: "Slime",
-  }
+  },
+
+  croc: {
+    baby: "images/croc_lvl1.webp",
+    evolved: "images/croc_lvl2.webp",
+    final: "images/croc_lvl3.webp", 
+
+    babyName: "Croc",
+    evolvedName: "Croc",
+    finalName: "Croc",
+  } 
 };
 
 
@@ -328,6 +339,7 @@ function renderBuddy() {
       alt="${name}"
     />
   `;
+
 
   buddyCharacter.style.backgroundColor = "transparent";
 

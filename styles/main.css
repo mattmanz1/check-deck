@@ -660,9 +660,7 @@ legend {
 
 /* Reset buddy testing button */
 
-.buddy-card {
-  position: relative;
-}
+
 
 .reset-buddy-button {
   position: absolute;
@@ -747,13 +745,14 @@ legend {
 /* ---------------- Buddy progression ---------------- */
 
 .buddy-card {
+  position: relative;
   width: 100%;
   max-width: 550px;
   padding: 30px;
   border-radius: 20px;
   background: var(--peach);
   text-align: center;
-  box-shadow: 0 8px 25px var(--blue);
+  /* box-shadow: 0 8px 25px var(--blue); */
 }
 
 .buddy-card h1 {
@@ -845,7 +844,7 @@ legend {
   align-items: center;
   justify-content: center;
   width: 130px;
-  height: 145px;
+  height: 120px;
   margin: 0;
   border-radius: 0;
   background: transparent !important;
@@ -969,7 +968,7 @@ legend {
 
 .egg-selection {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   margin: 30px 0;
 }
